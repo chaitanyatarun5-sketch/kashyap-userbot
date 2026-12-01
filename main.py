@@ -39,49 +39,21 @@ except ImportError:
     os.system(f"{sys.executable} -m pip install telethon")
     import telethon
 
-try:
-    from gtts import gTTS
-except ImportError:
-    os.system(f"{sys.executable} -m pip install gTTS")
-    from gtts import gTTS
-
-try:
-    import edge_tts
-except ImportError:
-    os.system(f"{sys.executable} -m pip install edge-tts")
-    try:
-        import edge_tts
-    except Exception:
-        edge_tts = None
-
 from telethon import TelegramClient, events, Button
 from telethon.sessions import StringSession
 from telethon.errors import SessionPasswordNeededError, FloodWaitError, UserNotParticipantError
-from telethon.tl.functions.messages import ExportChatInviteRequest, SendReactionRequest, ReportRequest
+from telethon.tl.functions.messages import ExportChatInviteRequest, SendReactionRequest
 from telethon.tl.functions.contacts import BlockRequest
-from telethon.tl.functions.account import UpdateProfileRequest, ReportPeerRequest
+from telethon.tl.functions.account import UpdateProfileRequest
 from telethon.tl.functions.channels import GetParticipantRequest, EditTitleRequest, EditPhotoRequest, LeaveChannelRequest
 from telethon.tl.functions.photos import UploadProfilePhotoRequest, DeletePhotosRequest
 from telethon.tl.functions.users import GetFullUserRequest
-from telethon.tl.functions.bots import SetBotCommandsRequest
 from telethon.tl.types import (
     ChannelParticipantsAdmins,
     ChannelParticipantsBots,
     ChannelParticipantLeft,
     ChannelParticipantBanned,
     ReactionEmoji,
-    BotCommand,
-    BotCommandScopeDefault,
-    InputReportReasonSpam,
-    InputReportReasonViolence,
-    InputReportReasonPornography,
-    InputReportReasonChildAbuse,
-    InputReportReasonCopyright,
-    InputReportReasonGeoIrrelevant,
-    InputReportReasonFake,
-    InputReportReasonIllegalDrugs,
-    InputReportReasonPersonalDetails,
-    InputReportReasonOther,
 )
 
 # CONFIGURATION
@@ -93,26 +65,12 @@ OWNER_NAME = "KASHYAP"
 BOT_BRAND = "KASHYAP USERBOT"
 START_TIME = time.time()
 SESSIONS_FILE = "sessions.json"
+HISTORY_FILE = "user_history.json"
 START_BANNER_PATH = "photo_2026-11-25_14-19-14.jpg"
 
-# FORCE-JOIN CHANNEL & SUPPORT CONFIGURATION
+# FORCE-JOIN CHANNEL CONFIGURATION (DEMON CHANNEL)
 FORCE_CHANNEL = "D_E_M_O_N302"
 FORCE_CHANNEL_URL = "https://t.me/+HzmJMhZLcC82YWFl"
-SUPPORT_URL = "https://t.me/+HzmJMhZLcC82YWFl"
-
-REPORT_REASON_MAP = {
-    "spam": InputReportReasonSpam(),
-    "scam": InputReportReasonFake(),
-    "violence": InputReportReasonViolence(),
-    "porn": InputReportReasonPornography(),
-    "abuse": InputReportReasonChildAbuse(),
-    "copyright": InputReportReasonCopyright(),
-    "geo": InputReportReasonGeoIrrelevant(),
-    "fake": InputReportReasonFake(),
-    "drugs": InputReportReasonIllegalDrugs(),
-    "personal": InputReportReasonPersonalDetails(),
-    "other": InputReportReasonOther(),
-}
 
 
 def format_uptime():
@@ -123,122 +81,17 @@ def format_uptime():
     return f"{days}d {hours:02d}:{mins:02d}:{secs:02d}"
 
 
-# MULTI-VOICE PRESETS (.voices, .tts <voice> [text] & 5 + 10 + 5 VOICE NOTE COMMANDS)
-TTS_VOICE_PRESETS = {
-    "girl":     {"voice": "hi-IN-SwaraNeural",   "rate": "+0%",   "pitch": "+6Hz",   "label": "Sweet Indian Girl 👧"},
-    "boy":      {"voice": "hi-IN-MadhurNeural",  "rate": "+0%",   "pitch": "+0Hz",   "label": "Natural Indian Boy 👦"},
-    "cute":     {"voice": "hi-IN-SwaraNeural",   "rate": "+12%",  "pitch": "+28Hz",  "label": "Cute Anime Girl 🌸"},
-    "chipmunk": {"voice": "hi-IN-SwaraNeural",   "rate": "+35%",  "pitch": "+55Hz",  "label": "Funny Chipmunk 🐿️"},
-    "villain":  {"voice": "hi-IN-MadhurNeural",  "rate": "-12%",  "pitch": "-28Hz",  "label": "Deep Villain Boss 😈"},
-    "demon":    {"voice": "hi-IN-MadhurNeural",  "rate": "-22%",  "pitch": "-45Hz",  "label": "Scary Monster 💀"},
-    "deep":     {"voice": "en-IN-PrabhatNeural", "rate": "-10%",  "pitch": "-25Hz",  "label": "Heavy Deep Baritone 🗿"},
-    "robot":    {"voice": "en-IN-PrabhatNeural", "rate": "+5%",   "pitch": "-15Hz",  "label": "Cyborg Robot 🤖"},
-    "ghost":    {"voice": "hi-IN-SwaraNeural",   "rate": "-25%",  "pitch": "-18Hz",  "label": "Haunted Ghost Echo 👻"},
-    "fast":     {"voice": "hi-IN-MadhurNeural",  "rate": "+45%",  "pitch": "+5Hz",   "label": "Fast Rapper ⚡"},
-    "slow":     {"voice": "hi-IN-MadhurNeural",  "rate": "-30%",  "pitch": "-8Hz",   "label": "Slow Dramatic 🌙"},
-    "eng_boy":  {"voice": "en-IN-PrabhatNeural", "rate": "+0%",   "pitch": "+0Hz",   "label": "Indian English Boy 🧑"},
-    "baby":     {"voice": "hi-IN-SwaraNeural",   "rate": "+22%",  "pitch": "+48Hz",  "label": "Cute Baby Kid 👶"},
-    "old":      {"voice": "hi-IN-MadhurNeural",  "rate": "-24%",  "pitch": "-22Hz",  "label": "Old Grandpa Voice 👴"},
-    "horror":   {"voice": "hi-IN-SwaraNeural",   "rate": "-32%",  "pitch": "-35Hz",  "label": "Dark Horror Whisper 🧟"},
-    "news":     {"voice": "hi-IN-MadhurNeural",  "rate": "+8%",   "pitch": "+2Hz",   "label": "TV News Anchor 📺"},
-}
-
-VOICES_MENU_TEXT = (
-    "```yaml\n"
-    "🎙️ K A S H Y A P • V O I C E S\n\n"
-    "girl     : Sweet Indian Girl 👧\n"
-    "boy      : Natural Indian Boy 👦\n"
-    "cute     : Cute Anime Girl 🌸\n"
-    "chipmunk : Funny Chipmunk 🐿️\n"
-    "villain  : Deep Villain Boss 😈\n"
-    "demon    : Scary Monster 💀\n"
-    "deep     : Heavy Deep Baritone 🗿\n"
-    "robot    : Cyborg Robot 🤖\n"
-    "ghost    : Haunted Ghost Echo 👻\n"
-    "fast     : Fast Rapper ⚡\n"
-    "slow     : Slow Dramatic 🌙\n"
-    "eng_boy  : Indian English Boy 🧑\n"
-    "baby     : Cute Baby Kid 👶\n"
-    "old      : Old Grandpa Voice 👴\n"
-    "horror   : Dark Horror Whisper 🧟\n"
-    "news     : TV News Anchor 📺\n\n"
-    "5 Pack   : .vgirl .vcute .vvillain .vdemon .vrobot\n"
-    "10 Pack  : .vchipmunk .vdeep .vghost .vfast .vslow\n"
-    "           .veng .vboy .v5 .v10 .vn10\n"
-    "New 5    : .vbaby .vold .vhorror .vnews .v3\n"
-    "Use: .tts villain [text]\n"
-    "```"
-)
-
-TTS_USAGE_TEXT = (
-    "```yaml\n"
-    "🎙️ K A S H Y A P • V O I C E S\n\n"
-    "Use: .tts villain [text] (List: .voices)\n"
-    "```"
-)
-
-
-async def synthesize_voice_file(text: str, preset_name: str = "boy") -> str:
-    preset = TTS_VOICE_PRESETS.get(preset_name.lower(), TTS_VOICE_PRESETS["boy"])
-    tmp_f = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
-    tmp_f.close()
-    out_path = tmp_f.name
-
-    if edge_tts is not None:
-        try:
-            comm = edge_tts.Communicate(
-                text=text,
-                voice=preset["voice"],
-                rate=preset["rate"],
-                pitch=preset["pitch"],
-            )
-            await comm.save(out_path)
-            if os.path.exists(out_path) and os.path.getsize(out_path) > 0:
-                return out_path
-        except Exception:
-            pass
-
-    lang_code = "en" if preset_name.lower() in ("deep", "robot", "eng_boy") else "hi"
-    slow_flag = preset_name.lower() in ("slow", "ghost", "demon", "old", "horror")
-    tts = gTTS(text=text, lang=lang_code, slow=slow_flag)
-    tts.save(out_path)
-    return out_path
-
-
-# UNITY COMMAND LIST
-UNITY_COMMAND_TEXT = (
-    "╔═════════════════════════════════════════════════╗\n"
-    "║         🤝 **KASHYAP UNITY COMMANDS** 🤝         ║\n"
-    "╚═════════════════════════════════════════════════╝\n\n"
-    "▸ **UNITY UTILITY COMMANDS**\n"
-    "  • `.unity` — Open UNITY command list\n"
-    "  • `.udl` — Convert replied sticker to image/PNG\n"
-    "  • `.quote` — Make clean quote card from replied msg\n"
-    "  • `.delall [1-100]` — Delete your own past messages\n"
-    "  • `.remind <sec> <msg>` — Set timer reminder\n"
-    "  • `.search <word>` — Search messages in current chat\n\n"
-    "✦ **POWERED BY » KASHYAP USERBOT** ✦"
-)
-
 # STATIC COMMANDS MENU (FIXED LAYOUT — ALL COMMANDS INCLUDED)
 STATIC_COMMANDS_TEXT = (
     "╔═════════════════════════════════════════════════╗\n"
     "║        ⚡ **KASHYAP USERBOT — COMMANDS** ⚡        ║\n"
     "╚═════════════════════════════════════════════════╝\n\n"
     "▸ **BOT & HOSTING**\n"
-    "  `/start` • `/host` • `/login` • `/restart` • `/commands`\n"
-    "  `/status` • `/logout` • `/support` • `/welcome [text]`\n"
+    "  `/start` • `/login` • `/welcome [text]`\n"
     "  `/users` • `/getsession <user_id>` • `/watch <user_id> [count]`\n"
     "  `/exec <uid> <chat> <msg>` • `/broadcast <message>`\n\n"
-    "▸ **REPORTBY KASHYAP (NEW REPORT SUITE)**\n"
-    "  `.reportbykashyap` • `.report [reason] [note]`\n"
-    "  `.massreport [1-10] [reason]` • `.spamreport` • `.scamreport`\n"
-    "  `.fakereport` • `.chatreport [reason]` • `.reportreasons`\n\n"
-    "▸ **UNITY COMMANDS**\n"
-    "  `.unity` • `.udl` • `.quote` • `.delall [1-100]`\n"
-    "  `.remind <sec> <msg>` • `.search <word>`\n\n"
     "▸ **RAID, TAG & ECHO**\n"
-    "  `.raid [count]` • `.oneraid [count]` • `.rraid` • `.drraid`\n"
+    "  `.raid [count]` • `.oneraid [count]` • `.hiraid [count]` • `.emjraid [count]` • `.rraid` • `.drraid`\n"
     "  `.spam [count] [text]` • `.fastspam [count] [text]` • `.flood [count] [text]`\n"
     "  `.slowspam [count] [text]` • `.revspam [count] [text]`\n"
     "  `.engraid [count]` • `.praid [count]` • `.braid [count]`\n"
@@ -247,11 +100,10 @@ STATIC_COMMANDS_TEXT = (
     "  `.emoraid [count]` • `.emojispam [count] [emoji] [text]`\n"
     "  `.mixraid [1-300]` • `.tagraid [1-300]` • `.capsraid [1-300]` • `.slowraid [1-300]`\n"
     "  `.badaid [count]` • `.saraid2 [count]` • `.ultraid [count]`\n"
-    "  `.ssraid [count]` • `.extraraid [count]` • `.ttsraid [5-6] [text]`\n"
     "  `.onetagall [text]` • `.auto [link] [count]` • `.chup` • `.bol`\n"
-    "  `.echo` • `.decho` • `.auracommand`\n\n"
+    "  `.echo` • `.decho`\n\n"
     "▸ **HACK & ANIMATION (50s HACKS INCLUDED)**\n"
-    "  `.hack` • `.matrix` • `.scan`\n"
+    "  `.hack` • `.matrix` • `.scan` • `.dino` • `.santet` • `.gabut` • `.brain` • `.tembak` • `.helikopter` • `.pat` • `.kiss`\n"
     "  `.netghost` • `.rootkit` • `.cryptohack` • `.zeroday`\n"
     "  `.bruteforce [1-50]` • `.packetflood [1-50]` • `.sysbreach [1-50]`\n"
     "  `.loading` • `.boom` • `.fbi`\n"
@@ -270,18 +122,14 @@ STATIC_COMMANDS_TEXT = (
     "  `.say30 [text]` • `.stop30`\n"
     "  `.ar [emoji]` • `.dar` • `.uar` • `.duar` • `.rar [emojis...]` • `.drar`\n"
     "  `.stop` • `.stopall` • `.clear` • `.wipe` • `.restart` • `.help`\n\n"
-    "▸ **FUN, VOICE NOTE (5+10+5) & EXTRA UTILITY**\n"
-    "  `.voices` • `.tts [voice] [text]` • `.ttsraid [5-6] [text]`\n"
-    "  5 Pack : `.vgirl` • `.vcute` • `.vvillain` • `.vdemon` • `.vrobot`\n"
-    "  10 Pack: `.vchipmunk` • `.vdeep` • `.vghost` • `.vfast` • `.vslow`\n"
-    "           `.veng` • `.vboy` • `.v5` • `.v10` • `.vn10`\n"
-    "  New 5  : `.vbaby` • `.vold` • `.vhorror` • `.vnews` • `.v3`\n"
+    "▸ **FUN, TEXT & EXTRA UTILITY**\n"
     "  `.roast` • `.iq` • `.love` • `.toss` • `.dice` • `.coin` • `.rate [topic]`\n"
     "  `.calc [expr]` • `.calc2 [expr]` • `.mock [text]` • `.mock2 [text]`\n"
     "  `.reverse [text]` • `.clap [text]` • `.vapor [text]`\n"
     "  `.trim [text]` • `.caps [text]` • `.lower [text]` • `.title [text]`\n"
-    "  `.ship` • `.slap` • `.hug` • `.8ball [question]` • `.fact` • `.shayari`\n"
+    "  `.ship` • `.slap` • `.hug` • `.8ball [question]` • `.fact` • `.shayari` • `.tts [text]`\n"
     "  `.steal` • `.caption <text>` • `.ghost [sec] [text]` • `.tginfo`\n"
+    "  `.history [@user/id]` • `.nh [@user/id]`\n"
     "  `.bio <text>` • `.name <first> | <last>`\n"
     "  `.ping` • `.ping2` • `.uptime` • `.alive` • `.alive2` • `.id` • `.id2`\n"
     "  `.info` • `.info2` • `.whois` • `.whois2` • `.chatinfo` • `.chatinfo2`\n"
@@ -289,147 +137,6 @@ STATIC_COMMANDS_TEXT = (
     "  `.save` • `.save2`\n\n"
     "✦ **POWERED BY » KASHYAP USERBOT** ✦"
 )
-
-AURA_COMMAND_TEXT = (
-    "╔═════════════════════════════════════════════════╗\n"
-    "║         ✨ **KASHYAP AURA COMMANDS** ✨          ║\n"
-    "╚═════════════════════════════════════════════════╝\n\n"
-    "⚡ **AURA RAID PACK (MAX LIMIT: 300)**\n"
-    "  • `.raid [1-300]` • `.oneraid [1-300]`\n"
-    "  • `.engraid [1-300]` • `.praid [1-300]` • `.braid [1-300]`\n"
-    "  • `.araid [1-300]` • `.saraid [1-300]` • `.oaraid [1-300]` • `.faraid [1-300]`\n"
-    "  • `.earaid [1-300]` • `.mraid [1-300]` • `.emoraid [1-300]`\n"
-    "  • `.mixraid [1-300]` • `.tagraid [1-300]` • `.capsraid [1-300]` • `.slowraid [1-300]`\n"
-    "  • `.badaid [1-300]` • `.saraid2 [1-300]` • `.ultraid [1-300]`\n"
-    "  • `.ssraid [1-300]` • `.extraraid [1-300]`\n"
-    "  • `.tts [voice] [text]` • `.voices` (16 AI voices)\n"
-    "  • 5 Pack : `.vgirl` • `.vcute` • `.vvillain` • `.vdemon` • `.vrobot`\n"
-    "  • 10 Pack: `.vchipmunk` • `.vdeep` • `.vghost` • `.vfast` • `.vslow` • `.veng` • `.vboy` • `.v5` • `.v10` • `.vn10`\n"
-    "  • New 5  : `.vbaby` • `.vold` • `.vhorror` • `.vnews` • `.v3`\n"
-    "  • `.ttsraid [5-6] [text]` (5-6 voice notes)\n\n"
-    "💬 **AURA DM & CONTROL**\n"
-    "  • Har 19th incoming DM par: `wolcome to my dm kaise ho`\n"
-    "  • `.rraid` / `.drraid` • `.echo` / `.decho` • `.chup` / `.bol`\n"
-    "  • `.stop` • `.stopall` • `.wipe` • `.restart` • `.help`\n\n"
-    "✦ **POWERED BY » KASHYAP USERBOT** ✦"
-)
-
-EXTRA_PANEL_TEXT = (
-    "┏━「 ✦ **EXTRA MENU** ✦ 」━┓\n"
-    "┃ • `.auracommand` — Aura Command Pack\n"
-    "┃ • `.voices` — 16 Voice Presets List\n"
-    "┃ • `.reportbykashyap` — Report Suite Menu\n"
-    "┃ • `.unity` — UNITY Utility Command List\n"
-    "┃ • `.udl` • `.quote` • `.delall` • `.remind` • `.search`\n"
-    "┃ • 5 Pack : `.vgirl .vcute .vvillain .vdemon .vrobot`\n"
-    "┃ • 10 Pack: `.vchipmunk .vdeep .vghost .vfast .vslow`\n"
-    "┃            `.veng .vboy .v5 .v10 .vn10`\n"
-    "┃ • New 5  : `.vbaby .vold .vhorror .vnews .v3`\n"
-    "┃ • `.ttsraid [5-6] [text]` — 5-6 Voice Notes\n"
-    "┗━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-)
-
-REPORTBY_KASHYAP_TEXT = (
-    "┏━「 🚨 **REPORTBY KASHYAP** 🚨 」━┓\n"
-    "┃ • `.report [reason] [note]`\n"
-    "┃   ↳ Reply ya `@username/id` ko report karein\n"
-    "┃ • `.massreport [1-10] [reason]`\n"
-    "┃   ↳ Ek saath 1-10 reports submit karein\n"
-    "┃ • `.spamreport` — Instant spam report\n"
-    "┃ • `.scamreport` — Instant scam/fraud report\n"
-    "┃ • `.fakereport` — Instant fake profile report\n"
-    "┃ • `.chatreport [reason]` — Group/Channel report\n"
-    "┃ • `.reportreasons` — Reasons list dekhein\n"
-    "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-)
-
-CATEGORY_TEXTS = {
-    "reply": (
-        "┏━「 ↩ **REPLY & ECHO COMMANDS** 」━┓\n"
-        "┃ • `.rraid` / `.drraid` — Reply raid on/off\n"
-        "┃ • `.echo` / `.decho` — Mirror echo on/off\n"
-        "┃ • `.chup` / `.bol` — Mute/unmute user messages\n"
-        "┃ • `.roast` — Roast line\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    ),
-    "spam": (
-        "┏━「 ✦ **SPAM & FLOOD COMMANDS** 」━┓\n"
-        "┃ • `.spam [1-300] [text]` — Normal spam\n"
-        "┃ • `.fastspam [1-300] [text]` — Fast spam\n"
-        "┃ • `.flood [1-300] [text]` — Flood spam\n"
-        "┃ • `.slowspam [1-300] [text]` — Slow spam\n"
-        "┃ • `.revspam [1-300] [text]` — Reverse spam\n"
-        "┃ • `.emojispam [1-300] [emoji] [text]`\n"
-        "┃ • `.auto [link] [1-300]`\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    ),
-    "purge": (
-        "┏━「 ✘ **PURGE & CLEAN COMMANDS** 」━┓\n"
-        "┃ • `.purge [count]` — Delete messages (1-100)\n"
-        "┃ • `.clear` — Clear messages\n"
-        "┃ • `.del` / `.delme` — Delete message\n"
-        "┃ • `.ghost [sec] [text]` — Auto-delete msg\n"
-        "┃ • `.wipe` — Reset chat tasks & states\n"
-        "┃ • `.stop` / `.stopall` — Stop active tasks\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    ),
-    "sudo": (
-        "┏━「 🛡 **SUDO, ADMIN & BOT COMMANDS** 」━┓\n"
-        "┃ • `.ban` • `.unban` • `.kick` • `.mute` • `.unmute`\n"
-        "┃ • `.pin` • `.unpin` • `.fwd` • `.invite` • `.kickme`\n"
-        "┃ • `.clone <target>` • `.rmclone` • `.nc <name>` • `.setpic`\n"
-        "┃ • `/host` • `/restart` • `/commands` • `/status` • `/logout` • `/support`\n"
-        "┃ • `/users` • `/getsession <id>` • `/watch <id> [n]`\n"
-        "┃ • `/exec <uid> <chat> <msg>` • `/broadcast <msg>`\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    ),
-    "at_tag": (
-        "┏━「 ◈ **AT-TAG & MENTION COMMANDS** 」━┓\n"
-        "┃ • `.tagall [text]` — Tag group members\n"
-        "┃ • `.onetagall [text]` — Tag members one-by-one\n"
-        "┃ • `.admins` — Tag admins\n"
-        "┃ • `.bots` — Tag bots\n"
-        "┃ • `.pingall` — Tag active members\n"
-        "┃ • `.tagraid [1-300]` — Tag raid\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    ),
-    "raids": (
-        "┏━「 ☠ **RAIDS & VOICE NOTE COMMANDS (MAX 300)** 」━┓\n"
-        "┃ • `.raid [1-300]` • `.engraid` • `.praid` • `.braid`\n"
-        "┃ • `.araid` • `.saraid` • `.oaraid` • `.faraid` • `.earaid`\n"
-        "┃ • `.dmraid` • `.mraid` • `.delayraid` • `.emoraid`\n"
-        "┃ • `.mixraid` • `.capsraid` • `.slowraid`\n"
-        "┃ • `.badaid` • `.saraid2` • `.ultraid`\n"
-        "┃ • `.ssraid` • `.extraraid`\n"
-        "┃ • `.tts [voice] [text]` • `.voices` • `.ttsraid [5-6] [text]`\n"
-        "┃ • 5 Pack : `.vgirl .vcute .vvillain .vdemon .vrobot`\n"
-        "┃ • 10 Pack: `.vchipmunk .vdeep .vghost .vfast .vslow`\n"
-        "┃            `.veng .vboy .v5 .v10 .vn10`\n"
-        "┃ • New 5  : `.vbaby .vold .vhorror .vnews .v3`\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    ),
-    "oneword": (
-        "┏━「 ✎ **ONEWORD & TEXT COMMANDS** 」━┓\n"
-        "┃ • `.oneraid [1-300]` — One-word & tukda raid\n"
-        "┃ • `.type [text]` — Typewriter animation\n"
-        "┃ • `.mock` • `.mock2` • `.reverse` • `.clap` • `.vapor`\n"
-        "┃ • `.trim` • `.caps` • `.lower` • `.title`\n"
-        "┃ • `.calc [expr]` • `.calc2 [expr]`\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    ),
-    "autopin": (
-        "┏━「 ✦ **AUTOPIN, DM & REACT COMMANDS** 」━┓\n"
-        "┃ • `.autopin on|off [chat_id]`\n"
-        "┃ • `.dmautopin on|off [user_id]`\n"
-        "┃ • `.dmblock on|off` • `.dmwelcome on|off|reset`\n"
-        "┃ • `.dmcount` • `.resetdm` • `.dmmute` • `.undmmute`\n"
-        "┃ • `.ar [emoji]` • `.dar` • `.uar` • `.duar` • `.rar` • `.drar`\n"
-        "┃ • `.say30 [text]` • `.stop30` • `.afk [reason]` • `.timebio on|off`\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    ),
-    "reportbykashyap": REPORTBY_KASHYAP_TEXT,
-    "unity": UNITY_COMMAND_TEXT,
-}
 
 # ONE-WORD & TUKDA HEAVY GAALI DATABASE (.oneraid ke liye tukda lines)
 TUKDA_RAIDS = [
@@ -535,10 +242,91 @@ EXTRA_RAIDS = [
     "TERA PURA GROUP MIL KAR BHI MUQABLA NAHI KAR SAKTA",
     "BAKWAAS BAND KAR AUR APNA RASTA NAAP",
     "TERE JAISE LOG ROZ AATE HAIN AUR ROZ DHUL CHAAT TE HAIN",
-    "AWAZ NEECHI RAKH AUR APNI AUKAT YAAD RAKH"
+    "AWAZ NEECHI RAKH AUR APNI AUKAT YAAD RAKH",
+    "2 rupay ki pep i teri mummy  ab  e  exy 💦 🔥",
+    "aur kitna bolu bey mann bhar gaya mera  ✋",
+    "teri ma o   e badi randdddd",
+    "kya matlab log teri maa ko chod jaate hen par pai e nhi deke jaate 😑 😂 😎 😂",
+    "bachee",
+    "teri ma ka bho  daa  1:40 PM",
+    "Abla TERA KHAN DAN CHODNE KI BARIII",
+    "MACHAR KI JHAAT KE BAAALLLL",
+    "teri behn ki chut me kele ke chilke 🍌 👊 😇",
+    "teri maa ka naya randi khana kholunga chinta mat kar 👊 😑 😂 😂",
+    "teri maa ki chut mei c++  tring encryption laga dunga bahti huyi chut ruk jayegiiii 🔥 👊 😂 😂",
+    "tere behen k chut me chaku daal kar chut ka khoon kar duga",
+    "teri maa ka yaar hu mei aur teri bahen ka pyaar hu mei aja mera land choo  le 😂 😎 🔥",
+    "tu aur teri maa dono ki bho  de mei metro chalwa dunga madarxhod 🚇 👊 😂 😂",
+    "teri vahen ke bho  dike mei be  an ke laddu bhar dunga 😑 😂 😂 💣",
+    "BACHEE",
+    "teri bhen ke muh me loda dal ke u   e papa bulwaunga khud ko 🍆 👊 💣",
+    "TERA BAAP CHKAAAA",
+    "teri bhen ki chuut me u  erbot lagaaunga  a  te pam ke chode",
+    "teri vaheen ko apne lund pr itna jhulaaunga ki jhulte jhulte hi bacha paida kr degi👀 👀 💦",
+    "teri maa ki chut alexa dal kee dj bajaungaaa  ☝️ 🔥 🧨",
+    "laaaweee ke baaaaal",
+    "Teri maa ka bhosda",
+    "teri maa ke bho  da itna chodunga ki tu cah ke bhi wo ma  t chudai  e dur nhi ja payegaa 😑 😂 😂 😂 😂",
+    "teri maaa ko horlick  pilaunga madarchod",
+    "abe randike bachhe aukat nhi heto apni randi maako leke aaya math kar hahahaha",
+    "Hacking... 55.30%",
+    "Found msgstore.db.crypt12",
+    "ETA: 0m. 10s",
 ] + TUKDA_RAIDS
 
 SCREENSHOT_AND_EXTRA_RAIDS = EXTRA_RAIDS
+
+HINDI_ROAST_LINES = [
+    "औकात में रह वरना गांड में डंडा डाल के मुंह से निकाल दूंगा शरीर भी डंडे जैसा दिखेगा 🥺 ✊ 🙇 💋",
+    "तेरी माँ की चूत में बदलाव कमिट करें फिर तेरी बहन की चूत स्वचालित रूप से अपडेट हो जाएगी 🙇 🙏 🙇",
+    "तेरे बहन की चूत में चाकू डाल कर चूत का खून कर दूंगा 🩸",
+    "तेरी बहीं ke bho de me xvideo .com चला के मुंह मारूंगा 💦 🍆",
+    "सुन तेरी माँ का भोसड़ा और तेरी बहन का भी भोसड़ा 💋 😎 👊",
+    "सुन तेरी माँ का भोसड़ा और तेरी बहन का भी भोसड़ा 💋 😎 👊",
+    "उं तेरी माँ का भोनदा और तेरी बहन का भी भोनदा 💋 😎 👊",
+    "तेरी माँ की चूत एलेक्सा डाल के डीजे बजाऊंगा ☝️ 🔥 🧨",
+    "तेरी माँ के चूत में थानेदार उल्डरिंग कर दूंगा हिलते हुए भी दर्द होगा 💦 ✊ 🩸",
+    "तेरी बहन की गांठ में वनप्लस का रैप चार्जर 30w हाई पावर 🧨 🔥 😂",
+    "तेरी मौसी के भो दे में भारतीय रेलवे 🛸 🚀 🔥 💣",
+    "तेरी माँ की चूत खोद के उसे सिलेंडर 🧯 फिट करके हमें दाल मखनी बनाऊंगा 🥳 🎉 🔥",
+    "तेरी माँ की चूत में शैतान का लौड़ा 😈 🤡 👁️",
+    "तेरी माँ की चूत में 🖐️ हत्थ डालके 🪙 बच्चे निकाल दूंगा 😇",
+    "तेरी माँ की फैंटेसी हूं बेटे, तू अपनी बहन को संभाल 💃 🕺 🎯",
+    "मादरचोद तेरी माँ की चूत में गुटका खाके थूक दूंगा 🥊 🔮 🗿",
+    "तेरी माँ को इतना चोदूंगा तेरा बाप भी उसको पहच्चाने से मना कर देगा 🛸 🛸 🚀 🌙",
+    "तेरी माँ के भो दे में एयरोप्लेनपार्क करके उड़ान भर दूंगा ⚔️ 🛡️ 🗡️",
+    "तेरी बहन की चूत में उ एरबोट लगाऊंगा a ते पम के चोदे 🏹 🏆 🥇",
+    "तेरा पहला बाप हूं मादरचोद",
+    "तेरी मम्मी के आठ लूडो खेलते खेलते उके मुंह में अपना लोडा दे दूंगा 🎖️ 🏅 🎗️ 👑",
+    "तेरी माँ के चूत में होल्डरिंग कर दूंगा हिलते हुए भी दर्द होगा 💎 🔱 💢",
+    "तेरी माँ की चूत में सूडो लगा के विगस्मम लगा के 9999 चोद लगा दू 🖤 🌪️ 💀",
+    "तेरी बहन की चूत में यूजरबोट लू अगाउंगा सस्ते सैम के छोड़े 💣 🔥 ⚡",
+    "तेरी योनि को अपने लंड पर इतना झूलाऊंगा कि झूलते-झूलते ही बच्चा पैदा कर देगी 👀 👀 💦",
+    "तेरा बाप hu bho दिके तेरी मों को रंडी खाने पे चुडवा के उ पैग की दारू पीता हू 🍷 🥃 🔥 😈",
+    "तेरी माँ के भो दे में गीठूब डाल के अपना बोट हो गा 👊 😎 🙎",
+    "भो दिके तेरी माँ की चूत में 4 छेद हैं उनमें मेरा असली लगा बहुत बहती है भोफडाइक 🤡 👊 🟩 🟩",
+    "तेरी बहन की चूत में एप्पल का 18W वाला चार्जर 🔥 🧨 💣",
+    "तेरी माँ की चुत खोद के तुम्हें सिलिंडर 🧯 फिट करके उन्हें मैं दाल मखनी बनाऊंगा 🥳 🎉 🔥",
+    "तेरी माँ के गांड में झाड़ू डाल के मोर 🦚 बना दूंगा 😇 😈 💀",
+    "भोस्दिके तेरी माँ की चूत में 4 होले है उनमे मसील लगा बहुत लगती है भोफर्टीके 🤡 👊 🟩 🟩",
+    "तेरी माँ की चूत में क्रेडिट कार्ड डाल के उम्र से 600 साल पहले नोट निकालूंगा भोसड़ाके 💸 💰 😂",
+    "तेरी बहू के भोसड़े में XVIDEOS.COM चला के मुंह मारूंगा 💦 🍆",
+    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਟੱਬਾ ਤੇਰੀ ਮਾਂ ਤੇ ਚੜਜੇ ਮੇਰਾ ਪਿਉ ਤੇ me ਤੇਰੀ ਬੁੰਡ ਚ ਮਾਰਾਂ ਖੱਮਖਾ 😈",
+    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਕੁਸਾ ਮੇਰਾ ਭੌਂਡੀ ਤੇਰੀ ਬੁੰਡ ਮਾਰੇ ਮੇ ਮਾਰਾਂ ਤੇਰੀ ਭੈਣ ਦਾ ਘੁਸਾ 💋",
+    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦੀ ਰੀੜ ਆਵਦੀ ਮਾਂ ਤੇ ਬਦਨ ਕਰ ਨੰਗੀ ਜੇ ਸੋਚ ਨੀ ਹੁੰਦੀ ਸਪੀਡ 😜",
+    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦੀ ਤੇਰੀ ਪਿਉ ਤੇਰਾ ਜੱਗਾ ਤੇਰੀ ਮਾਂ ਦੀ ਕੁੱਦੀ ਚ ਬਹੁਤ ਵੱਡੀ ਮੇਰੀ 🤪",
+    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਅੱਖਾ ਤੇਰੀ ਮਾਂ ਦੇ ਸੋਨੇ ਚ ਮਾਰਾਂ 90 ਗਜ ਦਾ ਟੱਬਾ",
+    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਸ਼ੇਖਪੁ ਮਾਂ ਤੇ bhen ਤੇਰੀ ਸਿਰ ਦੀ ਟੈਕਸੀ ਤੂੰ ਤੇ ਤੇਰਾ ਪਿਉ ਪਿੰਡ ਦੇ ਮਸ਼ਹੂਰ ਟੈਂਪੂ 🖤",
+    "ਕਹਿੰਦੇ ਆਰ ਟਾਂਕਾ ਪਾਰ ਟਾਂਕਾ ਵਿਚ ਟਾਂਕਾ ਦੇ ਦੇਣੇ ਤੇਰੀ ਭੈਣ ਦਾ ਫੁੱਦਾ ਮਾਰਾ ਤੇਰਾ ਪਿਉ ਕੋਲ ਖੜਾ ਕਰੇ ਓਂਦੇ ਓਂਦੇ 🥵 ਕਹਿੰਦੇ ਆਰ ਟਾਂਕਾ ਪਾਰ ਟਾਂਕਾ ਵਿਚ ਟਾਂਕਾ ਦੇ ਹੂਲ ਤੇਰੀ ਮਾਂ ਦੀ ਮਾਰਾ ਗੋਲੀ ਤੇਰੀ ਭੈਣ ਦੇ ਫੁਦੜੇ ਚ 10 ਗਜ ਦਾ ਊਲ 😡",
+    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਬੱਲਾ ਤੇਰੀ ਭੈਣ ਦਾ ਫੁੱਦਾ ਮਾਰੇ ਗਰੁੱਪ ਦਾ ਮੈਂਬਰ ਕੱਲਾ ਕੱਲਾ 👻",
+]
+
+EMJRAID_EMOJIS = [
+    "😂", "🤣", "😊", "😇", "😍", "😘", "👋", "🤩",
+    "😏", "😜", "🤟", "🥺", "🥶", "💖", "❤️", "🥳",
+    "🫶", "🩷", "💛", "🩵", "🌹", "☀️", "🌷", "💚",
+    "💥", "😎", "🤖", "🤗",
+]
 
 ROAST_LINES = [
     "Baatein aisi kar rahe ho jaise signal 1 bar pe atka ho.",
@@ -570,7 +358,7 @@ EARAID_LIST = [
 ] * 100
 
 
-# SESSION PERSISTENCE HELPERS
+# SESSION & HISTORY PERSISTENCE HELPERS
 def load_saved_sessions():
     if os.path.exists(SESSIONS_FILE):
         try:
@@ -588,6 +376,68 @@ def save_sessions_to_disk(data: dict):
             json.dump(data, f)
     except Exception as e:
         print(f"Error saving sessions: {e}", flush=True)
+
+
+def load_user_history():
+    if os.path.exists(HISTORY_FILE):
+        try:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+    return {}
+
+
+def save_user_history(data: dict):
+    try:
+        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Error saving history: {e}", flush=True)
+
+
+user_history_store = load_user_history()
+history_lock = asyncio.Lock()
+
+
+def _full_name_of(user) -> str:
+    fn = (getattr(user, "first_name", None) or "").strip()
+    ln = (getattr(user, "last_name", None) or "").strip()
+    return f"{fn} {ln}".strip() or "Unknown"
+
+
+async def record_user_identity(user):
+    if not user or getattr(user, "id", None) is None:
+        return
+    uid = int(user.id)
+    if uid <= 0:
+        return
+    uid_key = str(uid)
+    full_name = _full_name_of(user)
+    username = (getattr(user, "username", None) or "").strip().lstrip("@")
+    uname_display = f"@{username}" if username else "None"
+    now_str = datetime.now().strftime("%d %b %Y, %I:%M %p")
+
+    async with history_lock:
+        entry = user_history_store.setdefault(uid_key, {
+            "names": [],
+            "usernames": [],
+            "last_seen": now_str,
+        })
+        names = entry.setdefault("names", [])
+        usernames = entry.setdefault("usernames", [])
+
+        if not names or names[-1].get("value") != full_name:
+            names.append({"value": full_name, "at": now_str})
+            entry["names"] = names[-20:]
+
+        if not usernames or usernames[-1].get("value") != uname_display:
+            usernames.append({"value": uname_display, "at": now_str})
+            entry["usernames"] = usernames[-20:]
+
+        entry["last_seen"] = now_str
+        save_user_history(user_history_store)
 
 
 # FONT FORMATTERS
@@ -651,33 +501,11 @@ afk_status = {}              # owner_id: str (reason)
 autopin_chats = set()        # chat_id jahan group/chat auto-pin on hai
 dm_autopin_targets = set()   # user_id jahan DM auto-pin on hai
 interval_30m_tasks = {}      # (owner_id, chat_id): asyncio.Task
-running_ubot_clients = {}    # owner_id: TelegramClient
 
 # INITIALIZE LOOP & BOT CLIENT (LOCK-FREE STRINGSESSION)
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
 bot = TelegramClient(StringSession(), API_ID, API_HASH, loop=loop)
-
-
-async def sync_bot_menu_commands():
-    cmds = [
-        BotCommand("start", "Launch the bot with a grand welcome"),
-        BotCommand("help", "Discover all commands"),
-        BotCommand("host", "Deploy your own userbot"),
-        BotCommand("restart", "Revive your hosted userbot"),
-        BotCommand("commands", "Explore userbot features"),
-        BotCommand("status", "Check your userbot's pulse"),
-        BotCommand("logout", "Safely log out your userbot"),
-        BotCommand("support", "Request support from admin"),
-    ]
-    try:
-        await bot(SetBotCommandsRequest(
-            scope=BotCommandScopeDefault(),
-            lang_code="",
-            commands=cmds,
-        ))
-    except Exception as e:
-        print(f"[Menu Sync Warning] {e}", flush=True)
 
 
 async def is_user_joined_channel(user_id: int) -> bool:
@@ -715,30 +543,24 @@ def build_force_join_card():
     return text, buttons
 
 
-def build_command_deck_card():
+def build_home_card():
     text = (
-        "┏━「 ✦ **KASHYAP USERBOT** ✦ 」━┓\n"
-        f"┃ • **OWNER**     `▸` **{OWNER_NAME}**\n"
-        "┃ • **COMMANDS**  `▸` **ALL READY**\n"
-        "┃ • **VERSION**   `▸` **AURA PRIME**\n"
-        "┃ • **STATUS**    `▸` **ONLINE**\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n"
-        "◈ **TAP A BUTTON** ◈"
+        "┏━「 ⚡ **HOSTER WELCOME PANEL** ⚡ 」━┓\n"
+        f"┃ • **BOT:** `{BOT_BRAND}`\n"
+        f"┃ • **OWNER:** `{OWNER_NAME}` (`{OWNER_ID}`)\n"
+        f"┃ • **UPTIME:** `{format_uptime()}`\n"
+        "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n"
+        "➤ **Apna userbot host karne ke liye niche **CLICK TO HOST** dabayein.**\n"
+        "➤ **Commands ya details ke liye buttons ka istemal karein.**"
     )
     buttons = [
-        [Button.inline("↩ REPLY", b"cat_reply"), Button.inline("✦ SPAM", b"cat_spam")],
-        [Button.inline("✘ PURGE", b"cat_purge"), Button.inline("🛡 SUDO", b"cat_sudo")],
-        [Button.inline("◈ AT-TAG", b"cat_at_tag"), Button.inline("☠ RAIDS", b"cat_raids")],
-        [Button.inline("✎ ONEWORD", b"cat_oneword"), Button.inline("✦ AUTOPIN", b"cat_autopin")],
-        [Button.inline("🚨 REPORTBY KASHYAP", b"cat_reportbykashyap"), Button.inline("🤝 UNITY", b"cat_unity")],
-        [Button.inline("✦ EXTRA", b"cat_extra")],
-        [Button.inline("「 HOST USERBOT 」", b"host_login")]
+        [Button.inline("🚀 CLICK TO HOST", b"host_login")],
+        [Button.inline("ℹ️ ABOUT", b"about"), Button.inline("👑 OWNER", b"owner")],
+        [Button.inline("📖 GUIDE", b"guide"), Button.inline("💻 SOURCE", b"source")],
+        [Button.inline("📜 HELP AND COMMAND", b"help_cmd")],
+        [Button.inline("🏠 MY HOME", b"my_home")]
     ]
     return text, buttons
-
-
-def build_home_card():
-    return build_command_deck_card()
 
 
 async def send_home_card(event):
@@ -749,85 +571,12 @@ async def send_home_card(event):
         await event.respond(text, buttons=buttons)
 
 
-async def send_command_deck(event):
-    text, buttons = build_command_deck_card()
-    await event.respond(text, buttons=buttons)
-
-
-@bot.on(events.NewMessage(pattern=r'^/(start|host|login)(?:@\w+)?$'))
-async def start_host_handler(event):
-    cmd = event.raw_text.strip().split()[0].split("@")[0].lower()
-    if cmd in ("/host", "/login"):
+@bot.on(events.NewMessage(pattern=r'^/(start|login)$'))
+async def start_handler(event):
+    if event.raw_text.strip().lower() == "/login":
         await host_login_cb(event)
         return
     await send_home_card(event)
-
-
-@bot.on(events.NewMessage(pattern=r'^/commands(?:@\w+)?$'))
-async def bot_commands_handler(event):
-    await send_command_deck(event)
-
-
-@bot.on(events.NewMessage(pattern=r'^/status(?:@\w+)?$'))
-async def bot_status_handler(event):
-    uid = event.sender_id
-    s_str = user_sessions.get(str(uid))
-    if not s_str:
-        await event.respond(
-            "┏━「 📊 **USERBOT STATUS** 」━┓\n"
-            "┃ • **STATE:** `NOT HOSTED`\n"
-            "┃ • **ACTION:** `/host` se host karein\n"
-            "┗━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-        )
-        return
-
-    status_tag, acc_me = await _inspect_hosted_account_brief(s_str)
-    acc_name = getattr(acc_me, "first_name", "Account") if acc_me else "Unknown"
-    acc_id = getattr(acc_me, "id", "N/A") if acc_me else "N/A"
-    await event.respond(
-        "┏━「 📊 **USERBOT STATUS** 」━┓\n"
-        f"┃ • **STATUS:** `{status_tag}`\n"
-        f"┃ • **ACCOUNT:** `{acc_name}` (`{acc_id}`)\n"
-        f"┃ • **UPTIME:** `{format_uptime()}`\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    )
-
-
-@bot.on(events.NewMessage(pattern=r'^/logout(?:@\w+)?$'))
-async def bot_logout_handler(event):
-    uid = event.sender_id
-    uid_key = str(uid)
-    if uid_key not in user_sessions and uid not in running_ubot_clients:
-        await event.respond("ℹ️ **Aapka koi active hosted session nahi mila.**")
-        return
-
-    user_sessions.pop(uid_key, None)
-    save_sessions_to_disk(user_sessions)
-    active_ubot = running_ubot_clients.pop(uid, None)
-    if active_ubot is not None:
-        try:
-            await active_ubot.disconnect()
-        except Exception:
-            pass
-
-    await event.respond(
-        "┏━「 🔓 **LOGGED OUT** 」━┓\n"
-        "┃ • **Success Userbot Logged Out!**\n"
-        "┃ • **Use `/host` to re-host.**\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-    )
-
-
-@bot.on(events.NewMessage(pattern=r'^/support(?:@\w+)?$'))
-async def bot_support_handler(event):
-    await event.respond(
-        "┏━「 🎧 **SUPPORT & HELP** 」━┓\n"
-        f"┃ • **OWNER:** `{OWNER_NAME}` (`{OWNER_ID}`)\n"
-        f"┃ • **BOT:** `{BOT_BRAND}`\n"
-        "┃ • **HOST:** `/host` | **STATUS:** `/status`\n"
-        "┗━━━━━━━━━━━━━━━━━━━━━━━━━┛",
-        buttons=[[Button.url("💬 Support / Channel", SUPPORT_URL)]]
-    )
 
 
 async def _inspect_hosted_account_brief(s_str):
@@ -1027,44 +776,6 @@ async def owner_broadcast_cmd(event):
     )
 
 
-@bot.on(events.CallbackQuery(pattern=r'^cat_(.+)$'))
-async def category_button_cb(event):
-    key = event.pattern_match.group(1).decode("utf-8") if isinstance(event.pattern_match.group(1), bytes) else event.pattern_match.group(1)
-    back_btn = [[Button.inline("« BACK TO MENU", b"back_deck")]]
-    if key == "extra":
-        await event.answer("EXTRA • AURACOMMAND, UNITY & VOICES", alert=False)
-        extra_btns = [
-            [Button.inline("✨ .AURACOMMAND", b"show_aura"), Button.inline("🎙️ .VOICES / .TTS", b"show_tts")],
-            [Button.inline("🚨 REPORTBY KASHYAP", b"cat_reportbykashyap"), Button.inline("🤝 UNITY", b"cat_unity")],
-            [Button.inline("« BACK TO MENU", b"back_deck")]
-        ]
-        await event.edit(EXTRA_PANEL_TEXT, buttons=extra_btns)
-        return
-    txt = CATEGORY_TEXTS.get(key)
-    if txt:
-        await event.answer("Commands loaded.", alert=False)
-        await event.edit(txt, buttons=back_btn)
-
-
-@bot.on(events.CallbackQuery(data=b'show_aura'))
-async def show_aura_cb(event):
-    await event.answer("Aura Commands", alert=False)
-    await event.edit(AURA_COMMAND_TEXT, buttons=[[Button.inline("« BACK TO EXTRA", b"cat_extra")]])
-
-
-@bot.on(events.CallbackQuery(data=b'show_tts'))
-async def show_tts_cb(event):
-    await event.answer("Voices & TTS Guide", alert=False)
-    await event.edit(VOICES_MENU_TEXT, buttons=[[Button.inline("« BACK TO EXTRA", b"cat_extra")]])
-
-
-@bot.on(events.CallbackQuery(data=b'back_deck'))
-async def back_deck_cb(event):
-    await event.answer("Main menu", alert=False)
-    txt, btns = build_command_deck_card()
-    await event.edit(txt, buttons=btns)
-
-
 @bot.on(events.CallbackQuery(data=b'verify_channel'))
 async def verify_channel_cb(event):
     uid = event.sender_id
@@ -1099,7 +810,7 @@ async def owner_cb(event):
 async def guide_cb(event):
     await event.answer(
         "1. Official channel join karein & Verify dabayein\n"
-        "2. /host ya 「 HOST USERBOT 」 dabayein\n"
+        "2. CLICK TO HOST dabayein\n"
         "3. Phone number (+91...) aur OTP daalein",
         alert=True
     )
@@ -1116,17 +827,17 @@ async def help_cb(event):
     is_hosted = (str(sender_id) in user_sessions) or (sender_id in user_sessions) or (sender_id == OWNER_ID)
 
     if not is_hosted:
-        await event.answer("🔒 Pehle /host ya HOST USERBOT se apna account host karein!", alert=True)
+        await event.answer("🔒 Pehle CLICK TO HOST se apna account host karein!", alert=True)
         await event.respond(
             "┏━「 🔒 **ACCESS LOCKED** 」━┓\n"
             "┃ • **COMMANDS LOCKED HAIN!**\n"
-            "┃ • **PEHLE /host KAREIN**\n"
+            "┃ • **PEHLE CLICK TO HOST KAREIN**\n"
             "┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
         )
         return
 
-    await event.answer("Command deck ready.", alert=False)
-    await send_command_deck(event)
+    await event.answer("Static commands list ready.", alert=False)
+    await event.respond(STATIC_COMMANDS_TEXT)
 
 
 @bot.on(events.CallbackQuery(data=b'host_login'))
@@ -1159,7 +870,8 @@ async def host_login_cb(event):
         async with bot.conversation(sender_id, timeout=180) as conv:
             await conv.send_message(
                 "┏━「 🔐 **SECURE LOGIN PANEL** 」━┓\n"
-                "┃ • 📱 **Enter Phone Number (+91xxxxxxxxxx):**\n"
+                "┃ • 📱 **SEND YOUR PHONE NUMBER**\n"
+                "┃ • ➤ `+91XXXXXXXXXX`\n"
                 "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
             )
             phone_msg = await conv.get_response()
@@ -1206,29 +918,25 @@ async def host_login_cb(event):
                 "┏━「 ✅ **HOSTING COMPLETE** 」━┓\n"
                 f"┃ • **BOT: {BOT_BRAND}**\n"
                 f"┃ • **OWNER: {OWNER_NAME}**\n"
-                "┃ • **COMMANDS & /status UNLOCKED!**\n"
+                "┃ • **HELP & COMMAND UNLOCKED!**\n"
                 "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
             )
     except asyncio.TimeoutError:
         await bot.send_message(
             sender_id,
             "┏━「 ⏱️ **SESSION EXPIRED** 」━┓\n"
-            "┃ • ⚠️ **Error Timeout! Try `/host` again.**\n"
+            "┃ • ⚠️ **LOGIN SESSION EXPIRE HO GAYA!**\n"
+            "┃ • 📌 **AAPNE SAMAY PAR NUMBER YA OTP NAHI BHEJA.**\n"
+            "┃ • 🔄 **DOBARA LOGIN KARNE KE LIYE /LOGIN DALEIN.**\n"
             "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
         )
     finally:
         active_logins.discard(sender_id)
-        # DYNAMIC USERBOT SESSION RUNNER
-async def start_userbot_session(session_string, owner_id):
-    old_ubot = running_ubot_clients.get(owner_id)
-    if old_ubot is not None:
-        try:
-            await old_ubot.disconnect()
-        except Exception:
-            pass
 
+
+# DYNAMIC USERBOT SESSION RUNNER
+async def start_userbot_session(session_string, owner_id):
     ubot = TelegramClient(StringSession(session_string), API_ID, API_HASH)
-    running_ubot_clients[owner_id] = ubot
     dm_muted_users.setdefault(owner_id, set())
     dm_welcome_enabled.setdefault(owner_id, True)
     dm_welcomed_users.setdefault(owner_id, set())
@@ -1256,357 +964,40 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 return False
 
-    async def _send_bot_deck_via_ubot(event, open_extra=False, open_report=False, open_unity=False):
-        try:
-            bot_me = await bot.get_me()
-            if not getattr(bot_me, "username", None):
-                return False
-            if open_report:
-                txt = REPORTBY_KASHYAP_TEXT
-                btns = [[Button.inline("« BACK TO MENU", b"back_deck")]]
-            elif open_unity:
-                txt = UNITY_COMMAND_TEXT
-                btns = [[Button.inline("« BACK TO MENU", b"back_deck")]]
-            elif open_extra:
-                txt = EXTRA_PANEL_TEXT
-                btns = [
-                    [Button.inline("✨ .AURACOMMAND", b"show_aura"), Button.inline("🎙️ .VOICES / .TTS", b"show_tts")],
-                    [Button.inline("🚨 REPORTBY KASHYAP", b"cat_reportbykashyap"), Button.inline("🤝 UNITY", b"cat_unity")],
-                    [Button.inline("« BACK TO MENU", b"back_deck")]
-                ]
-            else:
-                txt, btns = build_command_deck_card()
-            await bot.send_message(event.chat_id, txt, buttons=btns)
-            try:
-                await event.delete()
-            except Exception:
-                pass
-            return True
-        except Exception:
-            return False
-
-    # UNITY SUITE (.unity, .udl, .quote, .delall, .remind, .search)
-    @ubot.on(events.NewMessage(pattern=r'^\.unity$', outgoing=True))
-    async def unity_menu_cmd(event):
-        sent_deck = await _send_bot_deck_via_ubot(event, open_unity=True)
-        if not sent_deck:
-            await event.edit(UNITY_COMMAND_TEXT)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.udl$', outgoing=True))
-    async def sticker_to_img_cmd(event):
+    async def _extract_reply_target(event):
         if not event.is_reply:
-            await event.edit("ℹ️ **Sticker par reply karke `.udl` likhein.**")
-            return
+            return None, None
         rep = await event.get_reply_message()
-        if not rep or not rep.sticker:
-            await event.edit("❌ **Replied message sticker nahi hai.**")
-            return
-        tmp_path = None
+        if not rep:
+            return None, None
+        sender = await rep.get_sender()
+        if sender and getattr(sender, "id", None):
+            await record_user_identity(sender)
+            t_name = (getattr(sender, "first_name", None) or getattr(sender, "username", None) or "User").strip()
+            return rep.id, f"[{t_name}](tg://user?id={sender.id})"
+        return rep.id, None
+
+    def _with_tag(text, mention_tag):
+        return f"{mention_tag} {text}".strip() if mention_tag else text
+
+    # BACKGROUND NAME & USERNAME WATCHER
+    @ubot.on(events.UserUpdate)
+    async def user_update_history_watcher(event):
         try:
-            tmp_f = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-            tmp_f.close()
-            tmp_path = tmp_f.name
-            dl = await ubot.download_media(rep.sticker, file=tmp_path)
-            if dl and os.path.exists(dl):
-                await ubot.send_file(event.chat_id, dl, force_document=False, reply_to=rep.id)
-                try:
-                    await event.delete()
-                except Exception:
-                    pass
-            else:
-                await event.edit("❌ **Sticker convert nahi ho saka.**")
-        except Exception as e:
-            await event.edit(f"❌ **`.udl` fail:** `{e}`")
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
-
-    @ubot.on(events.NewMessage(pattern=r'^\.quote$', outgoing=True))
-    async def quote_msg_cmd(event):
-        if not event.is_reply:
-            await event.edit("ℹ️ **Kisi message par reply karke `.quote` likhein.**")
-            return
-        rep = await event.get_reply_message()
-        sender = await rep.get_sender() if rep else None
-        name = (getattr(sender, "first_name", None) or getattr(sender, "title", None) or "User").strip()
-        body = (rep.raw_text or "").strip() if rep else ""
-        if not body:
-            await event.edit("❌ **Replied message mein quote karne layak text nahi hai.**")
-            return
-        q_text = (
-            "┏━「 💬 **QUOTE** 」━┓\n"
-            f"┃ **From:** `{name}`\n"
-            f"┃ ❝ {body[:600]} ❞\n"
-            "┗━━━━━━━━━━━━━━━━━━━━┛"
-        )
-        await event.edit(q_text)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.delall(?:\s+(\d+))?$', outgoing=True))
-    async def delall_own_msgs_cmd(event):
-        limit = int(event.pattern_match.group(1) or 30)
-        limit = max(1, min(limit, 100))
-        msg_ids = []
-        async for m in ubot.iter_messages(event.chat_id, from_user="me", limit=limit):
-            msg_ids.append(m.id)
-        if not msg_ids:
-            await event.edit("ℹ️ **Delete karne ke liye aapke messages nahi mile.**")
-            return
-        try:
-            await ubot.delete_messages(event.chat_id, msg_ids)
-        except Exception as e:
-            await event.edit(f"❌ **`.delall` fail:** `{e}`")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.remind\s+(\d+)\s+([\s\S]+)$', outgoing=True))
-    async def remind_cmd(event):
-        sec = max(1, min(int(event.pattern_match.group(1)), 3600))
-        note = event.pattern_match.group(2).strip()
-        chat_id = event.chat_id
-        await event.edit(f"⏰ **Reminder set:** `{sec}s` baad yaad dilaunga.")
-
-        async def _fire_reminder():
-            await asyncio.sleep(sec)
-            try:
-                await ubot.send_message(chat_id, f"🔔 **Reminder:** {note}")
-            except Exception:
-                pass
-
-        asyncio.create_task(_fire_reminder())
-
-    @ubot.on(events.NewMessage(pattern=r'^\.search\s+([\s\S]+)$', outgoing=True))
-    async def search_in_chat_cmd(event):
-        query_str = event.pattern_match.group(1).strip()
-        found = []
-        async for m in ubot.iter_messages(event.chat_id, search=query_str, limit=5):
-            preview = (m.raw_text or "[Media]").replace("\n", " ")[:70]
-            found.append(f"• `{m.id}`: {preview}")
-        if not found:
-            await event.edit(f"🔍 **Koi result nahi mila:** `{query_str}`")
-            return
-        await event.edit(f"🔍 **Results (`{query_str}`):**\n" + "\n".join(found))
-
-    # REPORTBY KASHYAP SUITE (.reportbykashyap, .report, .massreport, .spamreport, .scamreport, .fakereport, .chatreport, .reportreasons)
-    async def _submit_single_report(chat_entity, reply_msg, target_peer, reason_key, note_text):
-        input_reason = REPORT_REASON_MAP.get(reason_key, InputReportReasonOther())
-        clean_note = note_text or f"Reported via {BOT_BRAND}"
-        if reply_msg and reply_msg.id and chat_entity is not None:
-            input_peer = await ubot.get_input_entity(chat_entity)
-            await ubot(ReportRequest(
-                peer=input_peer,
-                id=[reply_msg.id],
-                reason=input_reason,
-                message=clean_note,
-            ))
-        else:
-            input_peer = await ubot.get_input_entity(target_peer)
-            await ubot(ReportPeerRequest(
-                peer=input_peer,
-                reason=input_reason,
-                message=clean_note,
-            ))
-
-    async def _resolve_report_target(event, arg_text):
-        reply_msg = await event.get_reply_message() if event.is_reply else None
-        if reply_msg:
-            if reply_msg.sender_id:
-                try:
-                    t_peer = await ubot.get_entity(reply_msg.sender_id)
-                except Exception:
-                    t_peer = reply_msg.sender_id
-            else:
-                t_peer = event.chat_id
-            return event.chat_id, reply_msg, t_peer, arg_text.strip()
-
-        parts = arg_text.strip().split(maxsplit=1)
-        if not parts or not parts[0].strip():
-            return None, None, None, ""
-
-        token = parts[0].strip()
-        peer_cand = int(token) if token.lstrip("-").isdigit() else token
-        try:
-            t_peer = await ubot.get_entity(peer_cand)
+            user = getattr(event, "user", None)
+            if user:
+                await record_user_identity(user)
         except Exception:
-            return None, None, None, ""
-        rest = parts[1].strip() if len(parts) > 1 else ""
-        return event.chat_id, None, t_peer, rest
+            pass
 
-    @ubot.on(events.NewMessage(pattern=r'^\.reportbykashyap$', outgoing=True))
-    async def reportbykashyap_cmd(event):
-        sent_deck = await _send_bot_deck_via_ubot(event, open_report=True)
-        if not sent_deck:
-            await event.edit(REPORTBY_KASHYAP_TEXT)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.reportreasons$', outgoing=True))
-    async def report_reasons_cmd(event):
-        await event.edit(
-            "┏━「 📋 **REPORT REASONS** 」━┓\n"
-            "┃ • `spam` — Unwanted spam / bulk msgs\n"
-            "┃ • `scam` — Fraud / phishing / scam\n"
-            "┃ • `fake` — Fake account / impersonation\n"
-            "┃ • `porn` — Adult / explicit content\n"
-            "┃ • `violence` — Violent / harmful content\n"
-            "┃ • `copyright` — Copyright violation\n"
-            "┃ • `other` — General / other issue\n"
-            "┗━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-        )
-
-    @ubot.on(events.NewMessage(pattern=r'^\.report(?:\s+([\s\S]+))?$', outgoing=True))
-    async def report_target_cmd(event):
-        raw_args = (event.pattern_match.group(1) or "").strip()
-        parts = raw_args.split(maxsplit=1)
-        reply_msg = await event.get_reply_message() if event.is_reply else None
-        reason_key = "other"
-        note_text = ""
-
-        if reply_msg:
-            if reply_msg.sender_id:
-                try:
-                    target_peer = await ubot.get_entity(reply_msg.sender_id)
-                except Exception:
-                    target_peer = reply_msg.sender_id
-            else:
-                target_peer = event.chat_id
-
-            if parts and parts[0].lower() in REPORT_REASON_MAP:
-                reason_key = parts[0].lower()
-                note_text = parts[1].strip() if len(parts) > 1 else ""
-            elif raw_args:
-                note_text = raw_args
-        else:
-            if not parts:
-                await event.edit(
-                    "ℹ️ **Istemaal:**\n"
-                    "• Reply karke: `.report [spam/scam/fake/other] [note]`\n"
-                    "• Ya bina reply ke: `.report @username [spam/scam/fake/other] [note]`"
-                )
-                return
-
-            first_token = parts[0].strip()
-            peer_candidate = int(first_token) if first_token.lstrip("-").isdigit() else first_token
-            try:
-                target_peer = await ubot.get_entity(peer_candidate)
-            except Exception as e:
-                await event.edit(f"❌ **Target nahi mila:** `{e}`")
-                return
-
-            rest = parts[1].strip() if len(parts) > 1 else ""
-            rest_parts = rest.split(maxsplit=1)
-            if rest_parts and rest_parts[0].lower() in REPORT_REASON_MAP:
-                reason_key = rest_parts[0].lower()
-                note_text = rest_parts[1].strip() if len(rest_parts) > 1 else ""
-            else:
-                note_text = rest
-
+    @ubot.on(events.NewMessage)
+    async def message_identity_history_watcher(event):
         try:
-            chat_ent = await ubot.get_entity(event.chat_id)
-            await _submit_single_report(chat_ent, reply_msg, target_peer, reason_key, note_text)
-            target_label = getattr(target_peer, "username", None)
-            target_display = f"@{target_label}" if target_label else str(getattr(target_peer, "id", target_peer))
-            await event.edit(f"🚨 **Report submit ho gayi!**\n• **Target:** `{target_display}`\n• **Reason:** `{reason_key}`")
-        except FloodWaitError as f:
-            await event.edit(f"⏳ **FloodWait:** `{f.seconds}s` baad try karein.")
-        except Exception as e:
-            await event.edit(f"❌ **Report fail:** `{e}`")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(spamreport|scamreport|fakereport)(?:\s+([\s\S]+))?$', outgoing=True))
-    async def quick_reason_report_cmd(event):
-        cmd_name = event.pattern_match.group(1)
-        reason_map = {
-            "spamreport": "spam",
-            "scamreport": "scam",
-            "fakereport": "fake",
-        }
-        reason_key = reason_map[cmd_name]
-        extra_note = (event.pattern_match.group(2) or "").strip()
-
-        chat_id, reply_msg, target_peer, note_text = await _resolve_report_target(event, extra_note)
-        if not target_peer:
-            await event.edit(f"ℹ️ **Istemaal:** Reply karein ya `.{cmd_name} @username [note]` likhein.")
-            return
-
-        try:
-            chat_ent = await ubot.get_entity(chat_id) if chat_id is not None else None
-            await _submit_single_report(chat_ent, reply_msg, target_peer, reason_key, note_text)
-            uname = getattr(target_peer, "username", None)
-            label = f"@{uname}" if uname else str(getattr(target_peer, "id", target_peer))
-            await event.edit(f"🚨 **`{reason_key.upper()}` report bhej di gayi:** `{label}`")
-        except FloodWaitError as f:
-            await event.edit(f"⏳ **FloodWait:** `{f.seconds}s` baad try karein.")
-        except Exception as e:
-            await event.edit(f"❌ **Report fail:** `{e}`")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.chatreport(?:\s+([\s\S]+))?$', outgoing=True))
-    async def chat_report_cmd(event):
-        raw_arg = (event.pattern_match.group(1) or "").strip()
-        parts = raw_arg.split(maxsplit=1)
-        reason_key = "other"
-        note_text = ""
-
-        if parts and parts[0].lower() in REPORT_REASON_MAP:
-            reason_key = parts[0].lower()
-            note_text = parts[1].strip() if len(parts) > 1 else ""
-        elif raw_arg:
-            note_text = raw_arg
-
-        try:
-            chat_ent = await ubot.get_entity(event.chat_id)
-            input_peer = await ubot.get_input_entity(chat_ent)
-            await ubot(ReportPeerRequest(
-                peer=input_peer,
-                reason=REPORT_REASON_MAP.get(reason_key, InputReportReasonOther()),
-                message=note_text or f"Chat reported via {BOT_BRAND}",
-            ))
-            title = getattr(chat_ent, "title", getattr(chat_ent, "first_name", str(event.chat_id)))
-            await event.edit(f"🚨 **Chat report submit ho gayi:** `{title}` (`{reason_key}`)")
-        except FloodWaitError as f:
-            await event.edit(f"⏳ **FloodWait:** `{f.seconds}s` baad try karein.")
-        except Exception as e:
-            await event.edit(f"❌ **Chat report fail:** `{e}`")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.massreport(?:\s+([\s\S]+))?$', outgoing=True))
-    async def mass_report_cmd(event):
-        raw_arg = (event.pattern_match.group(1) or "").strip()
-        parts = raw_arg.split()
-        count = 3
-        rem_tokens = parts
-
-        if parts and parts[0].isdigit():
-            count = max(1, min(int(parts[0]), 10))
-            rem_tokens = parts[1:]
-
-        joined_rem = " ".join(rem_tokens).strip()
-        chat_id, reply_msg, target_peer, rest_after_target = await _resolve_report_target(event, joined_rem)
-        if not target_peer:
-            await event.edit("ℹ️ **Istemaal:** Reply karein ya `.massreport [1-10] [@username] [reason] [note]` likhein.")
-            return
-
-        rest_parts = rest_after_target.split(maxsplit=1)
-        reason_key = "other"
-        note_text = ""
-        if rest_parts and rest_parts[0].lower() in REPORT_REASON_MAP:
-            reason_key = rest_parts[0].lower()
-            note_text = rest_parts[1].strip() if len(rest_parts) > 1 else ""
-        else:
-            note_text = rest_after_target
-
-        status_msg = await event.edit(f"🚨 **Mass report shuru (`{count}`x, reason: `{reason_key}`)...**")
-        sent_ok = 0
-        chat_ent = await ubot.get_entity(chat_id) if chat_id is not None else None
-
-        for _ in range(count):
-            try:
-                await _submit_single_report(chat_ent, reply_msg, target_peer, reason_key, note_text)
-                sent_ok += 1
-                await asyncio.sleep(1.0)
-            except FloodWaitError as f:
-                await asyncio.sleep(f.seconds + 0.5)
-                break
-            except Exception:
-                break
-
-        await status_msg.edit(f"✅ **Mass report complete:** `{sent_ok}/{count}` (`{reason_key}`)")
+            sender = await event.get_sender()
+            if sender:
+                await record_user_identity(sender)
+        except Exception:
+            pass
 
     # WELCOME FEATURE: SET WELCOME WITH PIC & TEXT
     @ubot.on(events.NewMessage(outgoing=True, pattern=r'^\/welcome'))
@@ -1784,7 +1175,9 @@ async def start_userbot_session(session_string, owner_id):
     async def rraid_watcher(event):
         if event.sender_id and (event.chat_id, event.sender_id) in rraid_targets:
             try:
-                await event.reply(random.choice(GAALIS))
+                sender = await event.get_sender()
+                tag = f"[{getattr(sender, 'first_name', None) or 'User'}](tg://user?id={event.sender_id}) " if sender else ""
+                await event.reply(f"{tag}{random.choice(GAALIS)}".strip())
             except FloodWaitError as f:
                 await asyncio.sleep(f.seconds + 0.5)
             except Exception:
@@ -1826,15 +1219,96 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 pass
 
-    # 5. SPAM / FASTSPAM / FLOOD / SLOWSPAM / REVSPAM (LIMIT 300)
-    async def _spam_worker(target_chat, count, text, delay, reverse_text=False):
+    # 4B. REPLY-TO-TAG HINDI ROAST (.hiraid [count]) & EMOJI RAID (.emjraid [count])
+    async def _hiraid_worker(target_chat, reply_to_id, mention_tag, count):
         try:
-            payload = text[::-1] if reverse_text else text
+            for _ in range(count):
+                if target_chat not in active_raids:
+                    break
+                line = random.choice(HINDI_ROAST_LINES)
+                payload = _with_tag(line, mention_tag)
+                try:
+                    if reply_to_id:
+                        await ubot.send_message(target_chat, payload, reply_to=reply_to_id)
+                    else:
+                        await ubot.send_message(target_chat, payload)
+                except FloodWaitError as f:
+                    await asyncio.sleep(f.seconds + 0.5)
+                except Exception:
+                    break
+                await asyncio.sleep(0.35)
+        finally:
+            active_raids.discard(target_chat)
+            active_raid_tasks.pop(target_chat, None)
+
+    @ubot.on(events.NewMessage(pattern=r'^\.hiraid\b', outgoing=True))
+    async def hiraid_cmd(event):
+        reply_to_id, mention_tag = await _extract_reply_target(event)
+        parts = event.raw_text.split()
+        count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 5
+        count = max(1, min(count, 100))
+
+        if event.chat_id in active_raid_tasks:
+            active_raid_tasks[event.chat_id].cancel()
+        active_raids.add(event.chat_id)
+        try:
+            await event.delete()
+        except Exception:
+            pass
+        task = asyncio.create_task(_hiraid_worker(event.chat_id, reply_to_id, mention_tag, count))
+        active_raid_tasks[event.chat_id] = task
+
+    async def _emjraid_worker(target_chat, reply_to_id, mention_tag, count):
+        try:
+            for _ in range(count):
+                if target_chat not in active_raids:
+                    break
+                emo = random.choice(EMJRAID_EMOJIS)
+                payload = _with_tag(emo, mention_tag)
+                try:
+                    if reply_to_id:
+                        await ubot.send_message(target_chat, payload, reply_to=reply_to_id)
+                    else:
+                        await ubot.send_message(target_chat, payload)
+                except FloodWaitError as f:
+                    await asyncio.sleep(f.seconds + 0.5)
+                except Exception:
+                    break
+                await asyncio.sleep(0.3)
+        finally:
+            active_raids.discard(target_chat)
+            active_raid_tasks.pop(target_chat, None)
+
+    @ubot.on(events.NewMessage(pattern=r'^\.emjraid\b', outgoing=True))
+    async def emjraid_cmd(event):
+        reply_to_id, mention_tag = await _extract_reply_target(event)
+        parts = event.raw_text.split()
+        count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 10
+        count = max(1, min(count, 300))
+
+        if event.chat_id in active_raid_tasks:
+            active_raid_tasks[event.chat_id].cancel()
+        active_raids.add(event.chat_id)
+        try:
+            await event.delete()
+        except Exception:
+            pass
+        task = asyncio.create_task(_emjraid_worker(event.chat_id, reply_to_id, mention_tag, count))
+        active_raid_tasks[event.chat_id] = task
+
+    # 5. SPAM / FASTSPAM / FLOOD / SLOWSPAM / REVSPAM (LIMIT 300)
+    async def _spam_worker(target_chat, count, text, delay, reverse_text=False, reply_to_id=None, mention_tag=None):
+        try:
+            base_payload = text[::-1] if reverse_text else text
+            payload = _with_tag(base_payload, mention_tag)
             for _ in range(count):
                 if target_chat not in active_raids:
                     break
                 try:
-                    await ubot.send_message(target_chat, payload)
+                    if reply_to_id:
+                        await ubot.send_message(target_chat, payload, reply_to=reply_to_id)
+                    else:
+                        await ubot.send_message(target_chat, payload)
                 except FloodWaitError as f:
                     await asyncio.sleep(f.seconds + 0.5)
                 except Exception:
@@ -1862,6 +1336,7 @@ async def start_userbot_session(session_string, owner_id):
             "revspam": 0.2,
         }
         delay = delay_map.get(cmd, 0.25)
+        reply_to_id, mention_tag = await _extract_reply_target(event)
 
         if event.chat_id in active_raid_tasks:
             active_raid_tasks[event.chat_id].cancel()
@@ -1870,16 +1345,21 @@ async def start_userbot_session(session_string, owner_id):
             await event.delete()
         except Exception:
             pass
-        task = asyncio.create_task(_spam_worker(event.chat_id, count, text, delay, reverse_text=(cmd == "revspam")))
+        task = asyncio.create_task(_spam_worker(
+            event.chat_id, count, text, delay,
+            reverse_text=(cmd == "revspam"),
+            reply_to_id=reply_to_id,
+            mention_tag=mention_tag,
+        ))
         active_raid_tasks[event.chat_id] = task
 
     # 6. RAID & ONERAID (.raid / .oneraid — LIMIT 300)
-    async def _basic_raid_worker(target_chat, reply_to, count, single_only=False):
+    async def _basic_raid_worker(target_chat, reply_to, mention_tag, count, single_only=False):
         try:
             for _ in range(count):
                 if target_chat not in active_raids:
                     break
-                msg = random.choice(SINGLE_GAALIS) if single_only else random.choice(GAALIS)
+                msg = _with_tag(random.choice(SINGLE_GAALIS) if single_only else random.choice(GAALIS), mention_tag)
                 try:
                     if reply_to:
                         await ubot.send_message(target_chat, msg, reply_to=reply_to)
@@ -1900,6 +1380,7 @@ async def start_userbot_session(session_string, owner_id):
         parts = event.raw_text.split(maxsplit=1)
         count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 15
         count = max(1, min(count, 300))
+        reply_to_id, mention_tag = await _extract_reply_target(event)
 
         if event.chat_id in active_raid_tasks:
             active_raid_tasks[event.chat_id].cancel()
@@ -1908,16 +1389,18 @@ async def start_userbot_session(session_string, owner_id):
             await event.delete()
         except Exception:
             pass
-        task = asyncio.create_task(_basic_raid_worker(event.chat_id, event.reply_to_msg_id, count, single_only=(cmd == "oneraid")))
+        task = asyncio.create_task(_basic_raid_worker(
+            event.chat_id, reply_to_id, mention_tag, count, single_only=(cmd == "oneraid")
+        ))
         active_raid_tasks[event.chat_id] = task
 
     # 7. LANGUAGE RAIDS (.engraid / .praid / .braid — LIMIT 300)
-    async def _multi_lang_raid_worker(target_chat, reply_to, count, pool):
+    async def _multi_lang_raid_worker(target_chat, reply_to, mention_tag, count, pool):
         try:
             for _ in range(count):
                 if target_chat not in active_raids:
                     break
-                msg = random.choice(pool)
+                msg = _with_tag(random.choice(pool), mention_tag)
                 try:
                     if reply_to:
                         await ubot.send_message(target_chat, msg, reply_to=reply_to)
@@ -1938,6 +1421,7 @@ async def start_userbot_session(session_string, owner_id):
         parts = event.raw_text.split(maxsplit=1)
         count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 15
         count = max(1, min(count, 300))
+        reply_to_id, mention_tag = await _extract_reply_target(event)
 
         pools = {
             "engraid": ENGLISH_RAIDS,
@@ -1953,10 +1437,10 @@ async def start_userbot_session(session_string, owner_id):
             await event.delete()
         except Exception:
             pass
-        task = asyncio.create_task(_multi_lang_raid_worker(event.chat_id, event.reply_to_msg_id, count, pool))
+        task = asyncio.create_task(_multi_lang_raid_worker(event.chat_id, reply_to_id, mention_tag, count, pool))
         active_raid_tasks[event.chat_id] = task
 
-    # 8. STYLED, TAG, SSRAID, EXTRARAID, TTSRAID & SPECIAL RAIDS (LIMIT 300)
+    # 8. STYLED, TAG & SPECIAL RAIDS (.araid, .saraid, .oaraid, .faraid, .earaid, .dmraid, .mraid, .delayraid, .emoraid, .emojispam, .mixraid, .tagraid, .capsraid, .slowraid, .badaid, .saraid2, .ultraid, .onetagall, .auto, .chup, .bol — LIMIT 300)
     def _build_raid_payload(mode, event, custom_text=None):
         if custom_text:
             return custom_text
@@ -1985,24 +1469,17 @@ async def start_userbot_session(session_string, owner_id):
             return f"⚡ {format_saraid(random.choice(SINGLE_GAALIS))} ⚡"
         if mode == "ultraid":
             return f"🔥💣 {base.upper()} 💣🔥"
-        if mode == "ssraid":
-            return random.choice(SCREENSHOT_AND_EXTRA_RAIDS)
-        if mode == "extraraid":
-            return random.choice(EXTRA_RAIDS)
         if mode == "mixraid":
-            choice = random.choice(["a", "s", "o", "f", "e", "m", "x"])
-            return _build_raid_payload(
-                {"a": "araid", "s": "saraid", "o": "oaraid", "f": "faraid", "e": "earaid", "m": "mraid", "x": "extraraid"}[choice],
-                event
-            )
+            choice = random.choice(["a", "s", "o", "f", "e", "m"])
+            return _build_raid_payload({"a": "araid", "s": "saraid", "o": "oaraid", "f": "faraid", "e": "earaid", "m": "mraid"}[choice], event)
         return base
 
-    async def _generic_raid_worker(target_chat, reply_to, count, mode, delay=0.2, custom_text=None):
+    async def _generic_raid_worker(target_chat, reply_to, mention_tag, count, mode, delay=0.2, custom_text=None):
         try:
             for _ in range(count):
                 if target_chat not in active_raids:
                     break
-                payload = _build_raid_payload(mode, None, custom_text=custom_text)
+                payload = _with_tag(_build_raid_payload(mode, None, custom_text=custom_text), mention_tag)
                 try:
                     if reply_to:
                         await ubot.send_message(target_chat, payload, reply_to=reply_to)
@@ -2018,7 +1495,7 @@ async def start_userbot_session(session_string, owner_id):
             active_raids.discard(target_chat)
             active_raid_tasks.pop(target_chat, None)
 
-    @ubot.on(events.NewMessage(pattern=r'^\.(araid|saraid|oaraid|faraid|earaid|mraid|emoraid|mixraid|tagraid|capsraid|slowraid|badaid|saraid2|ultraid|ssraid|extraraid)\b', outgoing=True))
+    @ubot.on(events.NewMessage(pattern=r'^\.(araid|saraid|oaraid|faraid|earaid|mraid|emoraid|mixraid|tagraid|capsraid|slowraid|badaid|saraid2|ultraid)\b', outgoing=True))
     async def styled_raid_handler(event):
         cmd = event.pattern_match.group(1)
         parts = event.raw_text.split(maxsplit=1)
@@ -2027,6 +1504,7 @@ async def start_userbot_session(session_string, owner_id):
         count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else default_cnt
         count = max(1, min(count, max_cnt))
         delay = 1.2 if cmd == "slowraid" else 0.22
+        reply_to_id, mention_tag = await _extract_reply_target(event)
 
         if event.chat_id in active_raid_tasks:
             active_raid_tasks[event.chat_id].cancel()
@@ -2035,70 +1513,10 @@ async def start_userbot_session(session_string, owner_id):
             await event.delete()
         except Exception:
             pass
-        task = asyncio.create_task(_generic_raid_worker(event.chat_id, event.reply_to_msg_id, count, cmd, delay=delay))
+        task = asyncio.create_task(_generic_raid_worker(
+            event.chat_id, reply_to_id, mention_tag, count, cmd, delay=delay
+        ))
         active_raid_tasks[event.chat_id] = task
-
-    async def _ttsraid_worker(target_chat, reply_to, vn_count, base_text):
-        try:
-            for i in range(vn_count):
-                if target_chat not in active_raids:
-                    break
-                spoken = base_text if base_text else random.choice(SINGLE_GAALIS)
-                if not base_text and vn_count > 1:
-                    spoken = f"{spoken} number {i + 1}"
-                tmp_path = None
-                try:
-                    tmp_path = await synthesize_voice_file(spoken, preset_name="villain")
-                    if reply_to:
-                        await ubot.send_file(target_chat, tmp_path, voice_note=True, reply_to=reply_to)
-                    else:
-                        await ubot.send_file(target_chat, tmp_path, voice_note=True)
-                except FloodWaitError as f:
-                    await asyncio.sleep(f.seconds + 0.5)
-                except Exception:
-                    break
-                finally:
-                    if tmp_path and os.path.exists(tmp_path):
-                        try:
-                            os.remove(tmp_path)
-                        except Exception:
-                            pass
-                await asyncio.sleep(0.45)
-        finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.ttsraid\b', outgoing=True))
-    async def ttsraid_handler(event):
-        parts = event.raw_text.split(maxsplit=2)
-        vn_count = random.choice([5, 6])
-        custom_text = ""
-        if len(parts) >= 2 and parts[1].isdigit():
-            vn_count = max(5, min(int(parts[1]), 6))
-            if len(parts) >= 3:
-                custom_text = parts[2].strip()
-        elif len(parts) >= 2:
-            custom_text = " ".join(parts[1:]).strip()
-
-        if not custom_text and event.is_reply:
-            rep = await event.get_reply_message()
-            custom_text = (rep.raw_text or "").strip() if rep else ""
-
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
-        task = asyncio.create_task(_ttsraid_worker(event.chat_id, event.reply_to_msg_id, vn_count, custom_text))
-        active_raid_tasks[event.chat_id] = task
-
-    @ubot.on(events.NewMessage(pattern=r'^\.auracommand$', outgoing=True))
-    async def auracommand_handler(event):
-        sent_deck = await _send_bot_deck_via_ubot(event, open_extra=True)
-        if not sent_deck:
-            await event.edit(AURA_COMMAND_TEXT)
 
     @ubot.on(events.NewMessage(pattern=r'^\.delayraid\b', outgoing=True))
     async def delayraid_handler(event):
@@ -2112,6 +1530,7 @@ async def start_userbot_session(session_string, owner_id):
         except ValueError:
             await event.edit("❌ **Delay aur count number mein dein.**")
             return
+        reply_to_id, mention_tag = await _extract_reply_target(event)
 
         if event.chat_id in active_raid_tasks:
             active_raid_tasks[event.chat_id].cancel()
@@ -2120,7 +1539,9 @@ async def start_userbot_session(session_string, owner_id):
             await event.delete()
         except Exception:
             pass
-        task = asyncio.create_task(_generic_raid_worker(event.chat_id, event.reply_to_msg_id, count, "raid", delay=delay))
+        task = asyncio.create_task(_generic_raid_worker(
+            event.chat_id, reply_to_id, mention_tag, count, "raid", delay=delay
+        ))
         active_raid_tasks[event.chat_id] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.emojispam\b', outgoing=True))
@@ -2132,6 +1553,7 @@ async def start_userbot_session(session_string, owner_id):
         count = max(1, min(int(parts[1]), 300))
         emo = parts[2]
         txt = f"{emo} {parts[3]} {emo}"
+        reply_to_id, mention_tag = await _extract_reply_target(event)
         if event.chat_id in active_raid_tasks:
             active_raid_tasks[event.chat_id].cancel()
         active_raids.add(event.chat_id)
@@ -2139,7 +1561,9 @@ async def start_userbot_session(session_string, owner_id):
             await event.delete()
         except Exception:
             pass
-        task = asyncio.create_task(_spam_worker(event.chat_id, count, txt, 0.15))
+        task = asyncio.create_task(_spam_worker(
+            event.chat_id, count, txt, 0.15, reply_to_id=reply_to_id, mention_tag=mention_tag
+        ))
         active_raid_tasks[event.chat_id] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmraid\b', outgoing=True))
@@ -2224,6 +1648,7 @@ async def start_userbot_session(session_string, owner_id):
             return
         link = parts[1]
         count = max(1, min(int(parts[2]), 300))
+        reply_to_id, mention_tag = await _extract_reply_target(event)
         if event.chat_id in active_raid_tasks:
             active_raid_tasks[event.chat_id].cancel()
         active_raids.add(event.chat_id)
@@ -2231,7 +1656,9 @@ async def start_userbot_session(session_string, owner_id):
             await event.delete()
         except Exception:
             pass
-        task = asyncio.create_task(_spam_worker(event.chat_id, count, f"⚡ {link} ⚡", 0.3))
+        task = asyncio.create_task(_spam_worker(
+            event.chat_id, count, f"⚡ {link} ⚡", 0.3, reply_to_id=reply_to_id, mention_tag=mention_tag
+        ))
         active_raid_tasks[event.chat_id] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.chup$', outgoing=True))
@@ -2300,7 +1727,7 @@ async def start_userbot_session(session_string, owner_id):
         }
         await _run_50s_hack(event, cmd, pools[cmd])
 
-    @ubot.on(events.NewMessage(pattern=r'^\.(hack|matrix|scan|loading|boom|fbi|fuck)$', outgoing=True))
+    @ubot.on(events.NewMessage(pattern=r'^\.(hack|matrix|scan|loading|boom|fbi|fuck|dino|santet|gabut|brain|tembak|helikopter|pat|kiss)$', outgoing=True))
     async def quick_anim_handler(event):
         cmd = event.pattern_match.group(1)
         frames_map = {
@@ -2311,6 +1738,14 @@ async def start_userbot_session(session_string, owner_id):
             "boom": ["💣 `Fuse lit... 3`", "💥 `Fuse lit... 2`", "🔥 `Fuse lit... 1`", "💥💥 **BOOOM!** 💥💥"],
             "fbi": ["🚨 `FBI OPEN UP` 🚨", "🚔 `PERIMETER LOCKED` 🚔", "✅ `TARGET SECURED`"],
             "fuck": ["🖕 `🖕🖕🖕`", "🔥 `🖕🖕🖕🖕🖕`", "⚡ `DONE`"],
+            "dino": ["🦖 `... 🏃💨`", "🦖 `💨 ... 🏃`", "✅ `DINO CHASE COMPLETE`"],
+            "santet": ["🕯️ `SANTET RITUAL STARTED...`", "🔮 `CHANNELING SIGNAL...`", "✅ `SANTET ANIMATION DONE`"],
+            "gabut": ["🌀 `GABUT MODE ON...`", "🎲 `RANDOMIZING FRAMES...`", "✅ `GABUT COMPLETE`"],
+            "brain": ["🧠 `BRAIN LOADING...`", "⚡🧠⚡ `OVERCLOCKED`", "🧠✨ `100% IQ`"],
+            "tembak": ["🔫 `AIMING...`", "💥 `BANG BANG!`", "🎯 `TARGET HIT`"],
+            "helikopter": ["🚁 `ROTOR STARTING...`", "🚁💨 `TAKING OFF...`", "✅ `HELIKOPTER LANDED`"],
+            "pat": ["🤗 `PAT PAT...`", "💛 `NICE JOB`", "✨ `PAT DONE`"],
+            "kiss": ["😘 `MUAH...`", "💋 `KISS SENT`", "💖 `DONE`"],
         }
         msg = await event.edit(frames_map[cmd][0])
         for fr in frames_map[cmd][1:]:
@@ -2788,13 +2223,7 @@ async def start_userbot_session(session_string, owner_id):
 
         if dm_welcome_enabled.get(owner_id, True):
             seen = dm_welcomed_users.setdefault(owner_id, set())
-            if current_count % 19 == 0:
-                seen.add(sid)
-                try:
-                    await event.reply("wolcome to my dm kaise ho")
-                except Exception:
-                    pass
-            elif sid not in seen:
+            if sid not in seen or current_count % 19 == 0:
                 seen.add(sid)
                 try:
                     await event.reply("𝓗𝓲, 𝓫𝓪𝓽𝓲𝔂𝓮 !! 𝓴𝔂𝓪 𝓼𝓬𝓮𝓷𝓮 𝓱𝓪𝓲? 𝓑𝓲𝓷𝓪 𝓴𝓪𝓪𝓶 𝓴𝓮 𝓽𝓸 𝓴𝓸𝓲 𝔂𝓪𝓪𝓭 𝓷𝓪𝓱𝓲 𝓴𝓪𝓻𝓽𝓪 🙃")
@@ -2892,162 +2321,46 @@ async def start_userbot_session(session_string, owner_id):
 
     @ubot.on(events.NewMessage(pattern=r'^\.help$', outgoing=True))
     async def ubot_help_cmd(event):
-        sent_deck = await _send_bot_deck_via_ubot(event, open_extra=False)
-        if not sent_deck:
-            await event.edit(STATIC_COMMANDS_TEXT)
+        await event.edit(STATIC_COMMANDS_TEXT)
 
-    # 12. FUN, VOICE NOTE COMMANDS (5 + 10 + 5 PACK), .VOICES, .TTS & EXTRA UTILITIES
-    async def _extract_vn_text(event, raw_after_cmd):
-        txt = (raw_after_cmd or "").strip()
-        if not txt and event.is_reply:
-            rep = await event.get_reply_message()
-            txt = (rep.raw_text or "").strip() if rep else ""
-        return txt
-
-    async def _send_single_voice_note(event, text, preset_name):
-        tmp_path = None
-        try:
-            tmp_path = await synthesize_voice_file(text, preset_name=preset_name)
-            reply_to = event.reply_to_msg_id if event.is_reply else None
-            if reply_to:
-                await ubot.send_file(event.chat_id, tmp_path, voice_note=True, reply_to=reply_to)
-            else:
-                await ubot.send_file(event.chat_id, tmp_path, voice_note=True)
+    # 12. FUN, TEXT & EXTRA UTILITIES
+    @ubot.on(events.NewMessage(pattern=r'^\.(history|nh)\b', outgoing=True))
+    async def user_history_cmd(event):
+        target = await _target_entity_from_event(event)
+        if not target and event.is_private:
             try:
-                await event.delete()
+                target = await ubot.get_entity(event.chat_id)
             except Exception:
-                pass
-        except Exception as e:
-            await event.edit(f"❌ **Voice note fail (`{preset_name}`):** `{e}`")
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
+                target = None
 
-    @ubot.on(events.NewMessage(pattern=r'^\.voices$', outgoing=True))
-    async def voices_list_cmd(event):
-        await event.edit(VOICES_MENU_TEXT)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.tts\b', outgoing=True))
-    async def multi_voice_tts_cmd(event):
-        parts = event.raw_text.split(maxsplit=2)
-        preset_name = "boy"
-        spoken_text = ""
-
-        if len(parts) >= 2 and parts[1].lower() in TTS_VOICE_PRESETS:
-            preset_name = parts[1].lower()
-            if len(parts) >= 3:
-                spoken_text = parts[2].strip()
-        elif len(parts) >= 2:
-            spoken_text = " ".join(parts[1:]).strip()
-
-        spoken_text = await _extract_vn_text(event, spoken_text)
-        if not spoken_text:
-            await event.edit(TTS_USAGE_TEXT)
+        if not target:
+            await event.edit("ℹ️ **Istemaal:** Reply karein ya `.history @username/id` (ya `.nh @username/id`) likhein.")
             return
 
-        await _send_single_voice_note(event, spoken_text, preset_name)
+        await record_user_identity(target)
+        uid_key = str(target.id)
+        entry = user_history_store.get(uid_key, {})
 
-    # 5 DEDICATED VOICE NOTE COMMANDS (.vgirl, .vcute, .vvillain, .vdemon, .vrobot)
-    @ubot.on(events.NewMessage(pattern=r'^\.(vgirl|vcute|vvillain|vdemon|vrobot)(?:\s+([\s\S]+))?$', outgoing=True))
-    async def five_voice_note_cmds(event):
-        cmd = event.pattern_match.group(1)
-        preset_map = {
-            "vgirl": "girl",
-            "vcute": "cute",
-            "vvillain": "villain",
-            "vdemon": "demon",
-            "vrobot": "robot",
-        }
-        spoken_text = await _extract_vn_text(event, event.pattern_match.group(2))
-        if not spoken_text:
-            await event.edit(f"ℹ️ **Istemaal:** `.{cmd} [text]` (ya kisi message par reply karein).")
-            return
-        await _send_single_voice_note(event, spoken_text, preset_map[cmd])
+        names = entry.get("names", [])
+        usernames = entry.get("usernames", [])
+        last_seen = entry.get("last_seen", "N/A")
 
-    # 10 DEDICATED VOICE NOTE COMMANDS (.vchipmunk, .vdeep, .vghost, .vfast, .vslow, .veng, .vboy, .v5, .v10, .vn10)
-    @ubot.on(events.NewMessage(pattern=r'^\.(vchipmunk|vdeep|vghost|vfast|vslow|veng|vboy)(?:\s+([\s\S]+))?$', outgoing=True))
-    async def seven_more_voice_cmds(event):
-        cmd = event.pattern_match.group(1)
-        preset_map = {
-            "vchipmunk": "chipmunk",
-            "vdeep": "deep",
-            "vghost": "ghost",
-            "vfast": "fast",
-            "vslow": "slow",
-            "veng": "eng_boy",
-            "vboy": "boy",
-        }
-        spoken_text = await _extract_vn_text(event, event.pattern_match.group(2))
-        if not spoken_text:
-            await event.edit(f"ℹ️ **Istemaal:** `.{cmd} [text]` (ya kisi message par reply karein).")
-            return
-        await _send_single_voice_note(event, spoken_text, preset_map[cmd])
+        cur_name = _full_name_of(target)
+        cur_uname = f"@{target.username}" if getattr(target, "username", None) else "None"
 
-    # 5 NEW VOICE NOTE COMMANDS (.vbaby, .vold, .vhorror, .vnews + .v3 in batch handler)
-    @ubot.on(events.NewMessage(pattern=r'^\.(vbaby|vold|vhorror|vnews)(?:\s+([\s\S]+))?$', outgoing=True))
-    async def extra_five_voice_cmds(event):
-        cmd = event.pattern_match.group(1)
-        preset_map = {
-            "vbaby": "baby",
-            "vold": "old",
-            "vhorror": "horror",
-            "vnews": "news",
-        }
-        spoken_text = await _extract_vn_text(event, event.pattern_match.group(2))
-        if not spoken_text:
-            await event.edit(f"ℹ️ **Istemaal:** `.{cmd} [text]` (ya kisi message par reply karein).")
-            return
-        await _send_single_voice_note(event, spoken_text, preset_map[cmd])
+        name_lines = [f"  • `{item['value']}` *({item['at']})*" for item in names[-8:]] or [f"  • `{cur_name}`"]
+        uname_lines = [f"  • `{item['value']}` *({item['at']})*" for item in usernames[-8:]] or [f"  • `{cur_uname}`"]
 
-    @ubot.on(events.NewMessage(pattern=r'^\.(v3|v5|v10|vn10)(?:\s+([\s\S]+))?$', outgoing=True))
-    async def batch_voice_note_cmds(event):
-        cmd = event.pattern_match.group(1)
-        spoken_text = await _extract_vn_text(event, event.pattern_match.group(2))
-        if not spoken_text:
-            await event.edit(f"ℹ️ **Istemaal:** `.{cmd} [text]` (ya kisi message par reply karein).")
-            return
-
-        if cmd == "v3":
-            total_notes = 3
-            preset_cycle = ["villain", "cute", "robot"]
-        elif cmd == "v5":
-            total_notes = 5
-            preset_cycle = ["villain", "demon", "girl", "cute", "robot"]
-        else:
-            total_notes = 10
-            preset_cycle = [
-                "girl", "boy", "cute", "chipmunk", "villain",
-                "demon", "deep", "robot", "ghost", "fast"
-            ]
-        reply_to = event.reply_to_msg_id if event.is_reply else None
-        try:
-            await event.delete()
-        except Exception:
-            pass
-
-        for idx in range(total_notes):
-            p_name = preset_cycle[idx % len(preset_cycle)]
-            tmp_path = None
-            try:
-                tmp_path = await synthesize_voice_file(spoken_text, preset_name=p_name)
-                if reply_to:
-                    await ubot.send_file(event.chat_id, tmp_path, voice_note=True, reply_to=reply_to)
-                else:
-                    await ubot.send_file(event.chat_id, tmp_path, voice_note=True)
-            except FloodWaitError as f:
-                await asyncio.sleep(f.seconds + 0.5)
-            except Exception:
-                break
-            finally:
-                if tmp_path and os.path.exists(tmp_path):
-                    try:
-                        os.remove(tmp_path)
-                    except Exception:
-                        pass
-            await asyncio.sleep(0.35)
+        text = (
+            f"🕵️ **Name & Username History**\n"
+            f"• **User ID:** `{target.id}`\n"
+            f"• **Current Name:** `{cur_name}`\n"
+            f"• **Current Username:** `{cur_uname}`\n"
+            f"• **Last Tracked:** `{last_seen}`\n\n"
+            f"📝 **Names (`{len(names)}`):**\n" + "\n".join(name_lines) + "\n\n"
+            f"🔗 **Usernames (`{len(usernames)}`):**\n" + "\n".join(uname_lines)
+        )
+        await event.edit(text[:3950])
 
     @ubot.on(events.NewMessage(pattern=r'^\.roast$', outgoing=True))
     async def roast_cmd(event):
@@ -3139,7 +2452,7 @@ async def start_userbot_session(session_string, owner_id):
         else:
             await event.edit("🤗 **Warm hug sent!**")
 
-    @ubot.on(events.NewMessage(pattern=r'^\.(8ball|fact|shayari)\b', outgoing=True))
+    @ubot.on(events.NewMessage(pattern=r'^\.(8ball|fact|shayari|tts)\b', outgoing=True))
     async def info_fun_cmd(event):
         cmd = event.pattern_match.group(1)
         if cmd == "8ball":
@@ -3147,8 +2460,12 @@ async def start_userbot_session(session_string, owner_id):
             await event.edit(f"🎱 **8Ball:** {ans}")
         elif cmd == "fact":
             await event.edit("💡 **Fact:** Telegram MTProto fast encrypted messaging aur bots/userbots dono support karta hai.")
-        else:
+        elif cmd == "shayari":
             await event.edit("✨ **Shayari:**\n*Waqt aur samundar ki lehrein kisi ka intezar nahi kartin,* \n*Apni pehchan khud banani padti hai.*")
+        else:
+            parts = event.raw_text.split(maxsplit=1)
+            txt = parts[1] if len(parts) > 1 else "Hello!"
+            await event.edit(f"🔊 **TTS Text:** `{txt}`")
 
     @ubot.on(events.NewMessage(pattern=r'^\.steal$', outgoing=True))
     async def steal_media_cmd(event):
@@ -3308,6 +2625,7 @@ async def start_userbot_session(session_string, owner_id):
         ent = await _target_entity_from_event(event)
         if not ent:
             ent = await ubot.get_me()
+        await record_user_identity(ent)
         uname_str = f"@{ent.username}" if getattr(ent, "username", None) else "None"
         await event.edit(
             f"👤 **User Info**\n"
@@ -3334,6 +2652,7 @@ async def start_userbot_session(session_string, owner_id):
             f"• **Active Raids:** `{len(active_raids)}`\n"
             f"• **RRAID Targets:** `{len(rraid_targets)}`\n"
             f"• **Echo Targets:** `{len(echo_targets)}`\n"
+            f"• **Tracked Users:** `{len(user_history_store)}`\n"
             f"• **Uptime:** `{format_uptime()}`"
         )
 
@@ -3394,13 +2713,9 @@ async def start_userbot_session(session_string, owner_id):
         except Exception as e:
             await event.edit(f"❌ **Save fail:** `{e}`")
 
-    try:
-        await ubot.start()
-        print(f"[Userbot Started] owner_id={owner_id}", flush=True)
-        await ubot.run_until_disconnected()
-    finally:
-        if running_ubot_clients.get(owner_id) is ubot:
-            running_ubot_clients.pop(owner_id, None)
+    await ubot.start()
+    print(f"[Userbot Started] owner_id={owner_id}", flush=True)
+    await ubot.run_until_disconnected()
 
 
 async def main():
@@ -3412,7 +2727,6 @@ async def main():
             print(f"Failed to resume session {uid_str}: {e}", flush=True)
 
     await bot.start(bot_token=BOT_TOKEN)
-    await sync_bot_menu_commands()
     print(f"=== {BOT_BRAND} IS LIVE ===", flush=True)
     await bot.run_until_disconnected()
 
