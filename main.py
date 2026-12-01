@@ -30,7 +30,7 @@ threading.Thread(target=run_web, daemon=True).start()
 
 # ==========================================
 # KASHYAP USERBOT & HOSTING BOT (FULL FIXED EDITION)
-# OWNER: KASHYAP (9239452757)
+# OWNER: @PUNEET_17 (9006459016)
 # ==========================================
 
 try:
@@ -60,8 +60,8 @@ from telethon.tl.types import (
 API_ID = 39105091
 API_HASH = "257594e70a9926b6bb44644e17be94a9"
 BOT_TOKEN = "9006459016:AAFEN8CV3LmnGaKgBkA3ATy7C4zTMhDTy8o"
-OWNER_ID = 9239452757
-OWNER_NAME = "KASHYAP"
+OWNER_ID = 9006459016
+OWNER_NAME = "@Mycatnxt"
 BOT_BRAND = "KASHYAP USERBOT"
 START_TIME = time.time()
 SESSIONS_FILE = "sessions.json"
