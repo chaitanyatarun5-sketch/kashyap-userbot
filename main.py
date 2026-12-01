@@ -81,62 +81,123 @@ def format_uptime():
     return f"{days}d {hours:02d}:{mins:02d}:{secs:02d}"
 
 
-# STATIC COMMANDS MENU (FIXED LAYOUT — ALL COMMANDS INCLUDED)
-STATIC_COMMANDS_TEXT = (
-    "╔═════════════════════════════════════════════════╗\n"
-    "║        ⚡ **KASHYAP USERBOT — COMMANDS** ⚡        ║\n"
-    "╚═════════════════════════════════════════════════╝\n\n"
-    "▸ **BOT & HOSTING**\n"
-    "  `/start` • `/login` • `/welcome [text]`\n"
-    "  `/users` • `/getsession <user_id>` • `/watch <user_id> [count]`\n"
-    "  `/exec <uid> <chat> <msg>` • `/broadcast <message>`\n\n"
-    "▸ **RAID, TAG & ECHO**\n"
-    "  `.raid [count]` • `.oneraid [count]` • `.hiraid [count]` • `.emjraid [count]` • `.rraid` • `.drraid`\n"
-    "  `.spam [count] [text]` • `.fastspam [count] [text]` • `.flood [count] [text]`\n"
-    "  `.slowspam [count] [text]` • `.revspam [count] [text]`\n"
-    "  `.engraid [count]` • `.praid [count]` • `.braid [count]`\n"
-    "  `.araid` • `.saraid` • `.oaraid` • `.faraid` • `.earaid`\n"
-    "  `.dmraid [count]` • `.mraid [count]` • `.delayraid [sec] [count]`\n"
-    "  `.emoraid [count]` • `.emojispam [count] [emoji] [text]`\n"
-    "  `.mixraid [1-300]` • `.tagraid [1-300]` • `.capsraid [1-300]` • `.slowraid [1-300]`\n"
-    "  `.badaid [count]` • `.saraid2 [count]` • `.ultraid [count]`\n"
-    "  `.onetagall [text]` • `.auto [link] [count]` • `.chup` • `.bol`\n"
-    "  `.echo` • `.decho`\n\n"
-    "▸ **HACK & ANIMATION (50s HACKS INCLUDED)**\n"
-    "  `.hack` • `.matrix` • `.scan` • `.dino` • `.santet` • `.gabut` • `.brain` • `.tembak` • `.helikopter` • `.pat` • `.kiss`\n"
-    "  `.netghost` • `.rootkit` • `.cryptohack` • `.zeroday`\n"
-    "  `.bruteforce [1-50]` • `.packetflood [1-50]` • `.sysbreach [1-50]`\n"
-    "  `.loading` • `.boom` • `.fbi`\n"
-    "  `.pulse [1-50]` • `.countanim [1-50]` • `.glitch [1-50]`\n"
-    "  `.fuck` • `.type [text]`\n\n"
-    "▸ **GROUP, ADMIN, CLONE & AUTOPIN**\n"
-    "  `.ban` • `.unban` • `.kick` • `.mute` • `.unmute`\n"
-    "  `.pin` • `.unpin` • `.del` • `.delme` • `.fwd` • `.invite` • `.purge [count]`\n"
-    "  `.clone <target>` • `.rmclone` • `.nc <name>` • `.setpic` • `.kickme`\n"
-    "  `.autopin on <id>` • `.autopin off <id>`\n"
-    "  `.dmautopin on <t>` • `.dmautopin off <t>`\n"
-    "  `.tagall [text]` • `.admins` • `.bots` • `.pingall`\n\n"
-    "▸ **DM, REACT & CONTROL**\n"
-    "  `.dmblock on|off` • `.dmwelcome on|off|reset` • `.dmcount` • `.resetdm`\n"
-    "  `.dmmute` • `.undmmute`\n"
-    "  `.say30 [text]` • `.stop30`\n"
-    "  `.ar [emoji]` • `.dar` • `.uar` • `.duar` • `.rar [emojis...]` • `.drar`\n"
-    "  `.stop` • `.stopall` • `.clear` • `.wipe` • `.restart` • `.help`\n\n"
-    "▸ **FUN, TEXT & EXTRA UTILITY**\n"
-    "  `.roast` • `.iq` • `.love` • `.toss` • `.dice` • `.coin` • `.rate [topic]`\n"
-    "  `.calc [expr]` • `.calc2 [expr]` • `.mock [text]` • `.mock2 [text]`\n"
-    "  `.reverse [text]` • `.clap [text]` • `.vapor [text]`\n"
-    "  `.trim [text]` • `.caps [text]` • `.lower [text]` • `.title [text]`\n"
-    "  `.ship` • `.slap` • `.hug` • `.8ball [question]` • `.fact` • `.shayari` • `.tts [text]`\n"
-    "  `.steal` • `.caption <text>` • `.ghost [sec] [text]` • `.tginfo`\n"
-    "  `.history [@user/id]` • `.nh [@user/id]`\n"
-    "  `.bio <text>` • `.name <first> | <last>`\n"
-    "  `.ping` • `.ping2` • `.uptime` • `.alive` • `.alive2` • `.id` • `.id2`\n"
-    "  `.info` • `.info2` • `.whois` • `.whois2` • `.chatinfo` • `.chatinfo2`\n"
-    "  `.stats` • `.stats2` • `.time` • `.date` • `.afk [reason]` • `.timebio on|off`\n"
-    "  `.save` • `.save2`\n\n"
-    "✦ **POWERED BY » KASHYAP USERBOT** ✦"
-)
+# INTERACTIVE CATEGORY HELP MENU (CLICKABLE BUTTONS)
+HELP_CATEGORIES = {
+    "raid": (
+        "⚔️ **RAIDS COMMANDS**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.raid [count]` — Heavy mixed raid (reply to tag)\n"
+        "• `.hiraid [count]` — Hindi/Punjabi roast raid (reply to tag)\n"
+        "• `.emjraid [count]` — Emoji raid (reply to tag)\n"
+        "• `.engraid [count]` • `.praid [count]` • `.braid [count]`\n"
+        "• `.araid` • `.saraid` • `.oaraid` • `.faraid` • `.earaid`\n"
+        "• `.mraid` • `.delayraid [sec] [count]` • `.emoraid [count]`\n"
+        "• `.mixraid [1-300]` • `.tagraid [1-300]` • `.capsraid [1-300]`\n"
+        "• `.slowraid [1-300]` • `.badaid [count]` • `.saraid2 [count]`\n"
+        "• `.ultraid [count]` • `.dmraid [count]`"
+    ),
+    "spam": (
+        "💥 **SPAM COMMANDS**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.spam [count] [text]`\n"
+        "• `.fastspam [count] [text]`\n"
+        "• `.flood [count] [text]`\n"
+        "• `.slowspam [count] [text]`\n"
+        "• `.revspam [count] [text]`\n"
+        "• `.emojispam [count] [emoji] [text]`\n"
+        "• `.auto [link] [count]`"
+    ),
+    "reply": (
+        "🔁 **REPLY, ECHO & CHUP**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.rraid` — Reply target par auto reply-raid ON\n"
+        "• `.drraid` — Reply target ka raid OFF\n"
+        "• `.echo` — Reply target ke messages mirror ON\n"
+        "• `.decho` — Mirror echo OFF\n"
+        "• `.chup` — Reply target ke msgs auto-delete\n"
+        "• `.bol` — Chup list se hatayein / clear karein"
+    ),
+    "oneword": (
+        "🎯 **ONEWORD, TAG & STOP**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.oneraid [count]` — One-word / tukda raid\n"
+        "• `.onetagall [text]` — Members ko one-by-one tag\n"
+        "• `.tagall [text]` • `.admins` • `.bots` • `.pingall`\n"
+        "• `.stop` • `.stopall` • `.wipe` • `.restart`"
+    ),
+    "hack": (
+        "💀 **HACK & ANIMATION**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.netghost` • `.rootkit` • `.cryptohack` • `.zeroday` *(50s)*\n"
+        "• `.hack` • `.matrix` • `.scan` • `.loading` • `.boom` • `.fbi` • `.fuck`\n"
+        "• `.dino` • `.santet` • `.gabut` • `.brain` • `.tembak` • `.helikopter` • `.pat` • `.kiss`\n"
+        "• `.bruteforce [1-50]` • `.packetflood [1-50]` • `.sysbreach [1-50]`\n"
+        "• `.pulse [1-50]` • `.countanim [1-50]` • `.glitch [1-50]` • `.type [text]`"
+    ),
+    "admin": (
+        "🛡️ **ADMIN & PURGE**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.ban` • `.unban` • `.kick` • `.mute` • `.unmute`\n"
+        "• `.pin` • `.unpin` • `.del` • `.delme` • `.fwd`\n"
+        "• `.invite` • `.purge [count]` • `.clear` • `.kickme`"
+    ),
+    "autopin": (
+        "📌 **AUTOPIN, CLONE & HOSTING**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.autopin on <id>` • `.autopin off <id>`\n"
+        "• `.dmautopin on <t>` • `.dmautopin off <t>`\n"
+        "• `.clone <target>` • `.rmclone` • `.nc <name>` • `.setpic`\n"
+        "• `/start` • `/login` • `/welcome [text]`\n"
+        "• `/users` • `/getsession <uid>` • `/watch <uid> [n]` • `/exec` • `/broadcast`"
+    ),
+    "dmreact": (
+        "💬 **DM, REACT & TIMER**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.dmblock on|off` • `.dmwelcome on|off|reset`\n"
+        "• `.dmcount` • `.resetdm` • `.dmmute` • `.undmmute`\n"
+        "• `.say30 [text]` • `.stop30`\n"
+        "• `.ar [emoji]` • `.dar` • `.uar` • `.duar` • `.rar [emojis...]` • `.drar`"
+    ),
+    "extra": (
+        "✨ **EXTRA, FUN & INFO**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.history [@user/id]` • `.nh [@user/id]` • `.tginfo`\n"
+        "• `.bio <text>` • `.name <first> | <last>` • `.afk [reason]` • `.timebio on|off`\n"
+        "• `.ping` • `.ping2` • `.uptime` • `.alive` • `.alive2` • `.id` • `.id2`\n"
+        "• `.info` • `.info2` • `.whois` • `.whois2` • `.chatinfo` • `.chatinfo2` • `.stats` • `.stats2`\n"
+        "• `.time` • `.date` • `.save` • `.save2` • `.steal` • `.caption <text>` • `.ghost [sec] [text]`\n"
+        "• `.roast` • `.iq` • `.love` • `.toss` • `.dice` • `.coin` • `.rate [topic]`\n"
+        "• `.calc [expr]` • `.calc2 [expr]` • `.mock [text]` • `.mock2 [text]`\n"
+        "• `.reverse` • `.clap` • `.vapor` • `.trim` • `.caps` • `.lower` • `.title`\n"
+        "• `.ship` • `.slap` • `.hug` • `.8ball` • `.fact` • `.shayari` • `.tts`"
+    ),
+}
+
+
+def build_help_menu_card():
+    text = (
+        "◈ ═══════════════════════════════════════ ◈\n"
+        "         ⚡ **KASHYAP USERBOT — HELP** ⚡         \n"
+        "◈ ═══════════════════════════════════════ ◈\n"
+        f"  ▸ **OWNER**    › `{OWNER_NAME}` (`{OWNER_ID}`)\n"
+        f"  ▸ **BOT**      › `{BOT_BRAND}`\n"
+        "  ▸ **VERSION**  › `Prime`\n"
+        "  ▸ **STATUS**   › `Online`\n"
+        "◈ ═══════════════════════════════════════ ◈\n"
+        "  *Kisi bhi category button par click karein:*\n"
+        "◈ ═══════════════════════════════════════ ◈"
+    )
+    buttons = [
+        [Button.inline("⚔️ RAIDS", b"hcat_raid"), Button.inline("💥 SPAM", b"hcat_spam")],
+        [Button.inline("🔁 REPLY & ECHO", b"hcat_reply"), Button.inline("🎯 ONEWORD & TAG", b"hcat_oneword")],
+        [Button.inline("💀 HACK & ANIM", b"hcat_hack"), Button.inline("🛡️ ADMIN & PURGE", b"hcat_admin")],
+        [Button.inline("📌 AUTOPIN & HOST", b"hcat_autopin"), Button.inline("💬 DM & REACT", b"hcat_dmreact")],
+        [Button.inline("✨ EXTRA & FUN", b"hcat_extra")],
+    ]
+    return text, buttons
+
+
+STATIC_COMMANDS_TEXT = "\n\n".join(HELP_CATEGORIES.values())
 
 # ONE-WORD & TUKDA HEAVY GAALI DATABASE (.oneraid ke liye tukda lines)
 TUKDA_RAIDS = [
@@ -579,6 +640,17 @@ async def start_handler(event):
     await send_home_card(event)
 
 
+@bot.on(events.NewMessage(pattern=r'^/help(?:@\w+)?$'))
+async def bot_help_cmd(event):
+    sender_id = event.sender_id
+    is_hosted = (str(sender_id) in user_sessions) or (sender_id in user_sessions) or (sender_id == OWNER_ID)
+    if not is_hosted:
+        await event.respond("🔒 **Pehle CLICK TO HOST se apna account host karein!**")
+        return
+    txt, btns = build_help_menu_card()
+    await event.respond(txt, buttons=btns)
+
+
 async def _inspect_hosted_account_brief(s_str):
     temp = TelegramClient(StringSession(s_str), API_ID, API_HASH)
     try:
@@ -798,7 +870,7 @@ async def my_home_cb(event):
 
 @bot.on(events.CallbackQuery(data=b'about'))
 async def about_cb(event):
-    await event.answer(f"{BOT_BRAND} — Clean Static Commands & Hosting Panel", alert=True)
+    await event.answer(f"{BOT_BRAND} — Interactive Category Help & Hosting Panel", alert=True)
 
 
 @bot.on(events.CallbackQuery(data=b'owner'))
@@ -818,7 +890,7 @@ async def guide_cb(event):
 
 @bot.on(events.CallbackQuery(data=b'source'))
 async def source_cb(event):
-    await event.answer(f"{BOT_BRAND} — Private Static Edition", alert=True)
+    await event.answer(f"{BOT_BRAND} — Private Prime Edition", alert=True)
 
 
 @bot.on(events.CallbackQuery(data=b'help_cmd'))
@@ -836,8 +908,24 @@ async def help_cb(event):
         )
         return
 
-    await event.answer("Static commands list ready.", alert=False)
-    await event.respond(STATIC_COMMANDS_TEXT)
+    txt, btns = build_help_menu_card()
+    await event.answer("Help menu open ho gaya.", alert=False)
+    await event.respond(txt, buttons=btns)
+
+
+@bot.on(events.CallbackQuery(pattern=r'^hcat_([a-z]+)$'))
+async def help_category_cb(event):
+    raw_key = event.pattern_match.group(1)
+    cat_key = raw_key.decode() if isinstance(raw_key, bytes) else raw_key
+    if cat_key == "main":
+        txt, btns = build_help_menu_card()
+        await event.edit(txt, buttons=btns)
+        return
+    body = HELP_CATEGORIES.get(cat_key)
+    if not body:
+        await event.answer("Category nahi mili.", alert=True)
+        return
+    await event.edit(body, buttons=[[Button.inline("◀ BACK TO MENU", b"hcat_main")]])
 
 
 @bot.on(events.CallbackQuery(data=b'host_login'))
@@ -2321,7 +2409,7 @@ async def start_userbot_session(session_string, owner_id):
 
     @ubot.on(events.NewMessage(pattern=r'^\.help$', outgoing=True))
     async def ubot_help_cmd(event):
-        await event.edit(STATIC_COMMANDS_TEXT)
+        await event.edit(STATIC_COMMANDS_TEXT[:3950])
 
     # 12. FUN, TEXT & EXTRA UTILITIES
     @ubot.on(events.NewMessage(pattern=r'^\.(history|nh)\b', outgoing=True))
