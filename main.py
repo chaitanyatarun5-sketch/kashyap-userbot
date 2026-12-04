@@ -66,6 +66,7 @@ BOT_BRAND = "KASHYAP USERBOT"
 START_TIME = time.time()
 SESSIONS_FILE = "sessions.json"
 HISTORY_FILE = "user_history.json"
+SUDO_FILE = "sudo_users.json"
 START_BANNER_PATH = "photo_2026-11-25_14-19-14.jpg"
 
 # FORCE-JOIN CHANNEL CONFIGURATION (DEMON CHANNEL)
@@ -87,6 +88,7 @@ HELP_CATEGORIES = {
         "⚔️ **RAIDS COMMANDS**\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "• `.raid [count]` — Heavy mixed raid (reply to tag)\n"
+        "• `.tcschud [count]` — Heavy #tcs raid *(Owner/Sudo Only, Max 500)*\n"
         "• `.hiraid [count]` — Hindi/Punjabi roast raid (reply to tag)\n"
         "• `.emjraid [count]` — Emoji raid (reply to tag)\n"
         "• `.engraid [count]` • `.praid [count]` • `.braid [count]`\n"
@@ -147,6 +149,7 @@ HELP_CATEGORIES = {
         "• `.autopin on <id>` • `.autopin off <id>`\n"
         "• `.dmautopin on <t>` • `.dmautopin off <t>`\n"
         "• `.clone <target>` • `.rmclone` • `.nc <name>` • `.setpic`\n"
+        "• `.addsudo` • `.rmsudo` • `.sudolist` *(Owner Only)*\n"
         "• `/start` • `/login` • `/welcome [text]`\n"
         "• `/users` • `/getsession <uid>` • `/watch <uid> [n]` • `/exec` • `/broadcast`"
     ),
@@ -198,6 +201,108 @@ def build_help_menu_card():
 
 
 STATIC_COMMANDS_TEXT = "\n\n".join(HELP_CATEGORIES.values())
+
+# #TCS RAID LINES FROM ALL SCREENSHOTS (WITH EMOJIS & #tcs REPLACING DFS)
+TCS_CHUD_RAIDS = [
+    "#tcs TERE MAUSI KE BOSHDE ME CHAPPAL RAKH DIYA 💀🔥",
+    "#tcs TERII MUMMY KO PREMIUM RANDII BANAUNGA 😈💣",
+    "#tcs TERII BAHAN KE BOSHDE ME JUTTE RAKH DUNGAA ⚡🤡",
+    "#tcs TERII DIDI KE KAALE BOSHDE ME SCIENCE WALON KA LUND 🧨👁️",
+    "#tcs TERII MUMMY KE KAALE BOSHDE ME ARTS WALON KA LUNDD 🔥💀",
+    "#tcs TERII BEHEN KE KAALE BOSHDE ME COMMERICE WALON KA LUNDD 😈⚡",
+    "#tcs TERII MUMMY KA GAALA KAAT DUNGA AAJ 💣🤡",
+    "#tcs TERII DIDI KE BOSHDE ME BOARDS EXAM 🧨🔥",
+    "#tcs TERII MUMMY KE BOSHDE ME STRICT LUND 💀👁️",
+    "#tcs TERII MUMMY KA WET BOSHDA DEKH KAR LUND KHADA HOGYA 🔥😈",
+    "#tcs AAJ ME TERII BEHEN CHODUNGA BHAI JAAN ⚡💣",
+    "#tcs AAJ ME TERII MUMMY KE CHUCHIYA FOD DUNGAA 🤡🔥",
+    "#tcs CHAL BACCHE APNI MUMMY KI CHUCHI KA DUDH KA CHAI PILWA 💀⚡",
+    "#tcs TERI BEHEN KE BOSHDE ME ANDRIOD 😈🧨",
+    "#tcs TERII MUMMY KE GAND ME IPHONE GHUSSED DUNGA 🔥💣",
+    "#tcs TERII MUMMY KE BOSHDE KI HADIYA TOD DUNGA 👁️💀",
+    "#tcs TERII BEHEN KE GAALE KI HADIYA TODUNGA ⚡😈",
+    "#tcs TERI NANI KE CHUT PE CHAPPAL MRUNGA JOR SE 🤡🔥",
+    "#tcs TERII MUMMY KE GAND ME PUBG 💣⚡",
+    "#tcs TERII MUMMY KE BOSHDE ME FREE FIRE 💀🧨",
+    "#tcs TERII MUMMY KE MUH MEH GTA 5 KA 3D LUND 🔥😈",
+    "#tcs TERII MUMMY MIA KHALIFA KI LADKII ⚡🤡",
+    "#tcs TERII BEHEN DIGITAL RANDII 💣👁️",
+    "#tcs TERI DIDI KE BOSHDE ME CHAPPAL FAAD DIYA 💀🔥",
+    "#tcs TERII MUMMY KE GAND ME USERBOT RAKH DIYAA 😈⚡",
+    "#tcs TERII BEHEN KE BOSHDE ME GRAPES DALUNGAA 🧨🔥",
+    "#tcs TERII MUMMY KE CHUT PE COPYPAST KRDUNGAA 💣🤡",
+    "#tcs TERII BEHEN KA BOSHDE ME COPYPAST ⚡💀",
+    "#tcs TERII DIDI KE GAND ME NON STOP COPYPAST 🔥😈",
+    "#tcs TERI DIDI KE GAND SE KHUNN NIKAL GYA AB CP CHILLA 👁️💣",
+    "#tcs TERII MUMMY KE BOSHDE ME CP FHEK KE MRUNGAA 💀⚡",
+    "#tcs TERI DIDI KA BHANG BOSHDA CHODUNGAA 🧨🔥",
+    "#tcs TERIII MAAAAKAA KAALAAA BOSHDAAA MARDUNGAAA 😈💣",
+    "#tcs OYEEEE RANDIII KEEE BACCHEEE JINDAAA HOJAAA ⚡🤡",
+    "#tcs TERIII BEHENNNN KAAA BOSHDAAAAA KHAAA JAUNGA AAAAAJ MEEE 🔥💀",
+    "#tcs TOHARRR MAYAAAA KEE BOSHDEEE MEE LUNDDF RAKHH DIYAAA 💣👁️",
+    "#tcs TERII MUMMY KEEE CHUTT MEEE SILENTT LUNDDF 😈⚡",
+    "#tcs TERIII BEHENNN KEEE GANDD MEE WET LUNDDF 🧨🔥",
+    "#tcs TERII MUMMY LIMITEDD EDITION RANDIIII HAIII 🤡💣",
+    "#tcs TERIII BEHENNN KAAA BUURR FAAT GYAAA AAAAJJJ TOOO 💀⚡",
+    "#tcs APNIII MMAAAKAA KKAALAAA BBOSHDAAAA BACCHAAA LEE 🔥😈",
+    "#tcs TERIII BEHNNNN KIII CHUTTT MEEE NONN STOPP CHAPPAL MRDUNGAA 💣👁️",
+    "#tcs AAAAAJ MEEE TERIII MAAKEEE BOSHDEEE MEE AAG LAGAAA DUNGAAA ⚡🔥",
+    "#tcs TERII MUMMY INTERNATIONAL RANDIII KII BACCHII 💀🤡",
+    "#tcs TERII MUMMY SUARR KI BACCHI HAIII 😈💣",
+    "#tcs TERIII BEHENN BHII RANDII KI AULADD 🔥⚡",
+    "#tcs ABEEE RANDIKKEE BETEE JABB AUKT NYY HOTI TO FYTT BHII MT KARA KARR 🧨👁️",
+    "#tcs AAAJ MEE TERIII BEHENN CHODKEE FHEKKK DUNGAA 🤡🔥",
+    "#tcs ABEE TOHAR MATHARIII KEE BOSHDEE MEE LUNDDF 💀💣",
+    "#tcs RANDIYAA RANDD KEE LADKEE UTH JAAA ⚡😈",
+    "#tcs TERII MUMMY KEE BOSHDEE MEE TEJAB DAL DUNGAA 🔥🧨",
+    "#tcs TERII DIDI KE BOSHDE ME MAARE HUE KUTTE 💣🤡",
+    "#tcs FATII CONDOMM KII AULADD JINDAAA HOJAAA 💀⚡",
+    "#tcs BEHNN KEE LODEE TU OR TERII MUMMY DONO RANDII 😈🔥",
+    "#tcs TERAA KHAANDAN KII MUMMY CHUDD GAYII AAJTO 👁️💣",
+    "#tcs OYEE RANDII KEE BACCHE TERII MUMMY KE BOSHDE ME COBRAA SAAAAP ⚡🤡",
+    "#tcs ABEEE TERII BEHEN BETIYAA CHOD DUNGAA 🔥🧨",
+    "#tcs TERII MAAKA FAATA BOSHDA SILLWAA LEE 💀😈",
+    "#tcs TERIII DIDI KEE GANDD MEE DJ ALOK DAL DUNGAA 💣⚡",
+    "#tcs TERII BEHEN KE BOSHDE MEEE WATERR BOTTLEE 🔥🤡",
+    "#tcs TERIII DIDI KEE GANDD MEE LODAA FSAAA DUNGAA ⚡💣",
+    "#tcs TERI AMMA JAAN KO CHUT ME MITTHA SHARBAT 💀🔥",
+    "#tcs TERI BAHAN KI GAND ME TRUCKTER CHALA DUNGA 😈⚡",
+    "#tcs TERI RANDI RAND KE BACCHE TERI AMMA JAAN KA BOSHDA NILAM KRDUN 🧨🔥",
+    "#tcs TERI BAHAN KE BOXHDE ME SASTA KEYBOARD DAL DUNGA 💣🤡",
+    "#tcs TERI RANDI DIDI KI CHUT ME BADE MACCHAR DAL DUNGAA ⚡💀",
+    "#tcs TERI BAHAN CHOD KR BICH BAJAR ME BELT SE MARUNGA 🔥😈",
+    "#tcs XHUDE HUE TATTEN TERI MAAKO XHOD KAR KABBAR ME DAFAN KARDUN 👁️💣",
+    "#tcs TERI MAAA KA BRUTAL RAPE HOGYA AJ TO 💀⚡",
+    "#tcs TERI MAAA KE BHOSDE ME AJ ME AUTO CHAALUNGA MADARCHOD 🧨🔥",
+    "#tcs TERI RANDI DIDI KI XHUT FAAD DUNGA AAJ MADARCHODE 🤡💣",
+    "#tcs RANDIKE BACCHE TERIN MAAKI CHUT KA BOSHDA BANA DUNGA 💀🔥",
+    "#tcs SALE RANDI KHAANE KI AULAD TERIN MAAKI CHUT ME NUCLEAR BOMB FOD DUNGA 😈⚡",
+    "#tcs TERI MAAKE BOSHDE ME SUTLI BOMB FOD DUNGA RANDIKE PILLEEE 🔥💣",
+    "#tcs TERI HIJDI MAAKK CHUT ME CHAPPAL MARUNGAA 👁️🧨",
+    "#tcs TERE MAAKE BOXHDE ME ITNE THAPPAD MRUNGAA NAA MADARCHOD KE BACCHE ⚡🤡",
+    "#tcs TERI BAHAN KA KAALA BOSHDA CHIRR DUNGA 💀🔥",
+    "#tcs YE BAAP TERI MAA KI CHUT FAD KE RAKH DI 😈💣",
+    "#tcs YE BAAP TERI BHEN KI GAND TOD DI 🔥⚡",
+    "#tcs YE BAAP TERI MAA KO CHOD CHOD KE PAGAL KAR DIYA 🧨🤡",
+    "#tcs YE BAAP TERI BEHAN KI CHUT ME LAND 💀👁️",
+    "#tcs YE BAAP TERI MAA KI GAND FAD KE UDAA DI ⚡💣",
+    "#tcs YE BAAP TERI BHEN KO RANDI BANAYA 😈🔥",
+    "#tcs YE BAAP TERI MAA KI CHUT KA BADSHAH 🔥⚡",
+    "#tcs YE BAAP TERI BEHAN KI GAND TODEGA 🧨🤡",
+    "#tcs YE BAAP TERI MAA KO RAKHEL BANAYA 💀👁️",
+    "#tcs YE BAAP TERI BHEN KI CHUT FADEGA ⚡💣",
+    "#tcs YE BAAP TERI MAA KO CHOD CHOD KE BOR HO GAYA 😈🔥",
+    "#tcs YE BAAP TERI BEHAN KA 🔥🧨",
+    "#tcs YE BAAP TERI MAA KI GAND ME LAND 💀🤡",
+    "#tcs YE BAAP TERI BHEN KI IZZAT UDAA DI ⚡💣",
+    "#tcs YE BAAP TERI MAA KO RANDI MARKET MEIN BEECHA 👁️😈",
+    "#tcs YE BAAP TERI BEHAN KI CHUT KA SHIKARI 🔥⚡",
+    "#tcs YE BAAP TERI BHEN KO LE JAYEGA KOTHE PE 🧨🤡",
+    "#tcs YE BAAP TERI MAA KI GAND FADKE FEK DI 💀💣",
+    "#tcs YE BAAP TERI BEHAN KA DEEWANA ⚡🔥",
+    "#tcs YE BAAP TERI MAA KO CHODEGA 365 DIN 😈👁️",
+    "#tcs YE BAAP TERI BHEN KI GAND KA SHER 🔥💣",
+]
 
 # ONE-WORD & TUKDA HEAVY GAALI DATABASE (.oneraid ke liye tukda lines)
 TUKDA_RAIDS = [
@@ -333,7 +438,7 @@ EXTRA_RAIDS = [
     "Hacking... 55.30%",
     "Found msgstore.db.crypt12",
     "ETA: 0m. 10s",
-] + TUKDA_RAIDS
+] + TUKDA_RAIDS + TCS_CHUD_RAIDS
 
 SCREENSHOT_AND_EXTRA_RAIDS = EXTRA_RAIDS
 
@@ -377,7 +482,7 @@ HINDI_ROAST_LINES = [
     "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦੀ ਰੀੜ ਆਵਦੀ ਮਾਂ ਤੇ ਬਦਨ ਕਰ ਨੰਗੀ ਜੇ ਸੋਚ ਨੀ ਹੁੰਦੀ ਸਪੀਡ 😜",
     "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦੀ ਤੇਰੀ ਪਿਉ ਤੇਰਾ ਜੱਗਾ ਤੇਰੀ ਮਾਂ ਦੀ ਕੁੱਦੀ ਚ ਬਹੁਤ ਵੱਡੀ ਮੇਰੀ 🤪",
     "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਅੱਖਾ ਤੇਰੀ ਮਾਂ ਦੇ ਸੋਨੇ ਚ ਮਾਰਾਂ 90 ਗਜ ਦਾ ਟੱਬਾ",
-    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਸ਼ੇਖਪੁ ਮਾਂ ਤੇ bhen ਤੇਰੀ ਸਿਰ ਦੀ ਟੈਕਸੀ ਤੂੰ ਤੇ ਤੇਰਾ ਪਿਉ ਪਿੰਡ ਦੇ ਮਸ਼ਹੂਰ ਟੈਂਪੂ 🖤",
+    "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਸ਼ੇਖਪੁ ਮਾਂ ਤੇ bhen ਤੇਰੀ ਸਿਰ ਦੀ ਟੈਕਸੀ ਤੂੰ ਤੇ ਤੇਰਾ ਪਿਉ ਪਿੰਡ ਦੇ ਮਸ਼ਹੂਰ ਟੈਂਪੂ 🖤",
     "ਕਹਿੰਦੇ ਆਰ ਟਾਂਕਾ ਪਾਰ ਟਾਂਕਾ ਵਿਚ ਟਾਂਕਾ ਦੇ ਦੇਣੇ ਤੇਰੀ ਭੈਣ ਦਾ ਫੁੱਦਾ ਮਾਰਾ ਤੇਰਾ ਪਿਉ ਕੋਲ ਖੜਾ ਕਰੇ ਓਂਦੇ ਓਂਦੇ 🥵 ਕਹਿੰਦੇ ਆਰ ਟਾਂਕਾ ਪਾਰ ਟਾਂਕਾ ਵਿਚ ਟਾਂਕਾ ਦੇ ਹੂਲ ਤੇਰੀ ਮਾਂ ਦੀ ਮਾਰਾ ਗੋਲੀ ਤੇਰੀ ਭੈਣ ਦੇ ਫੁਦੜੇ ਚ 10 ਗਜ ਦਾ ਊਲ 😡",
     "ਬਾਰੀ ਬਰਸੀ ਖੱਟਣ ਗਿਆ ਸੀ ਖੱਟ ਕੇ ਲਿਆਂਦਾ ਬੱਲਾ ਤੇਰੀ ਭੈਣ ਦਾ ਫੁੱਦਾ ਮਾਰੇ ਗਰੁੱਪ ਦਾ ਮੈਂਬਰ ਕੱਲਾ ਕੱਲਾ 👻",
 ]
@@ -410,6 +515,7 @@ GAALIS.extend(ENGLISH_RAIDS)
 GAALIS.extend(PUNJABI_RAIDS)
 GAALIS.extend(BENGALI_RAIDS)
 GAALIS.extend(EXTRA_RAIDS)
+GAALIS.extend(TCS_CHUD_RAIDS)
 while len(GAALIS) < 1200:
     GAALIS.extend(EXTRA_RAIDS)
 
@@ -419,7 +525,7 @@ EARAID_LIST = [
 ] * 100
 
 
-# SESSION & HISTORY PERSISTENCE HELPERS
+# SESSION, SUDO & HISTORY PERSISTENCE HELPERS
 def load_saved_sessions():
     if os.path.exists(SESSIONS_FILE):
         try:
@@ -437,6 +543,36 @@ def save_sessions_to_disk(data: dict):
             json.dump(data, f)
     except Exception as e:
         print(f"Error saving sessions: {e}", flush=True)
+
+
+def load_sudo_users() -> set:
+    if os.path.exists(SUDO_FILE):
+        try:
+            with open(SUDO_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return {int(x) for x in data if str(x).lstrip("-").isdigit()}
+        except Exception:
+            pass
+    return set()
+
+
+def save_sudo_users(sudo_set: set):
+    try:
+        with open(SUDO_FILE, "w", encoding="utf-8") as f:
+            json.dump(sorted(int(x) for x in sudo_set), f, indent=2)
+    except Exception as e:
+        print(f"Error saving sudo users: {e}", flush=True)
+
+
+sudo_users = load_sudo_users()
+sudo_lock = asyncio.Lock()
+
+
+def is_owner_or_sudo(user_id: int) -> bool:
+    if user_id is None:
+        return False
+    return int(user_id) == int(OWNER_ID) or int(user_id) in sudo_users
 
 
 def load_user_history():
@@ -1068,6 +1204,65 @@ async def start_userbot_session(session_string, owner_id):
     def _with_tag(text, mention_tag):
         return f"{mention_tag} {text}".strip() if mention_tag else text
 
+    async def _target_entity_from_event(event):
+        if event.is_reply:
+            rep = await event.get_reply_message()
+            if rep and rep.sender_id:
+                try:
+                    return await ubot.get_entity(rep.sender_id)
+                except Exception:
+                    return rep.sender_id
+        parts = event.raw_text.split(maxsplit=1)
+        if len(parts) > 1 and parts[1].strip():
+            arg = parts[1].strip().split()[0]
+            try:
+                peer = int(arg) if arg.lstrip("-").isdigit() else arg
+                return await ubot.get_entity(peer)
+            except Exception:
+                return None
+        return None
+
+    # OWNER-ONLY SUDO MANAGEMENT (.addsudo, .rmsudo, .sudolist)
+    @ubot.on(events.NewMessage(pattern=r'^\.addsudo\b', outgoing=True))
+    async def addsudo_cmd(event):
+        if event.sender_id != OWNER_ID:
+            await event.edit("⛔ **Sirf Owner hi sudo add kar sakta hai.**")
+            return
+        target = await _target_entity_from_event(event)
+        target_id = getattr(target, "id", None) if target is not None and not isinstance(target, int) else target
+        if not target_id:
+            await event.edit("ℹ️ **Istemaal:** Reply karein ya `.addsudo @username/id` likhein.")
+            return
+        async with sudo_lock:
+            sudo_users.add(int(target_id))
+            save_sudo_users(sudo_users)
+        await event.edit(f"👑 **User `{target_id}` ko Sudo list mein add kar diya gaya hai.**")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.rmsudo\b', outgoing=True))
+    async def rmsudo_cmd(event):
+        if event.sender_id != OWNER_ID:
+            await event.edit("⛔ **Sirf Owner hi sudo remove kar sakta hai.**")
+            return
+        target = await _target_entity_from_event(event)
+        target_id = getattr(target, "id", None) if target is not None and not isinstance(target, int) else target
+        if not target_id:
+            await event.edit("ℹ️ **Istemaal:** Reply karein ya `.rmsudo @username/id` likhein.")
+            return
+        async with sudo_lock:
+            sudo_users.discard(int(target_id))
+            save_sudo_users(sudo_users)
+        await event.edit(f"🗑️ **User `{target_id}` ko Sudo list se hata diya gaya hai.**")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.sudolist$', outgoing=True))
+    async def sudolist_cmd(event):
+        if not is_owner_or_sudo(event.sender_id):
+            return
+        if not sudo_users:
+            await event.edit("ℹ️ **Abhi koi Sudo user set nahi hai.**")
+            return
+        items = "\n".join(f"• `{uid}`" for uid in sorted(sudo_users))
+        await event.edit(f"🛡️ **Sudo Users (`{len(sudo_users)}`):**\n{items}")
+
     # BACKGROUND NAME & USERNAME WATCHER
     @ubot.on(events.UserUpdate)
     async def user_update_history_watcher(event):
@@ -1306,6 +1501,47 @@ async def start_userbot_session(session_string, owner_id):
                 await asyncio.sleep(f.seconds + 0.5)
             except Exception:
                 pass
+
+    # 4A. OWNER + SUDO ONLY .tcschud RAID (MAX LIMIT 500)
+    async def _tcschud_worker(target_chat, reply_to_id, mention_tag, count):
+        try:
+            for _ in range(count):
+                if target_chat not in active_raids:
+                    break
+                line = random.choice(TCS_CHUD_RAIDS)
+                payload = _with_tag(line, mention_tag)
+                try:
+                    if reply_to_id:
+                        await ubot.send_message(target_chat, payload, reply_to=reply_to_id)
+                    else:
+                        await ubot.send_message(target_chat, payload)
+                except FloodWaitError as f:
+                    await asyncio.sleep(f.seconds + 0.5)
+                except Exception:
+                    break
+                await asyncio.sleep(0.2)
+        finally:
+            active_raids.discard(target_chat)
+            active_raid_tasks.pop(target_chat, None)
+
+    @ubot.on(events.NewMessage(pattern=r'^\.tcschud\b'))
+    async def tcschud_cmd(event):
+        if not is_owner_or_sudo(event.sender_id):
+            return
+        reply_to_id, mention_tag = await _extract_reply_target(event)
+        parts = event.raw_text.split()
+        count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 25
+        count = max(1, min(count, 500))
+
+        if event.chat_id in active_raid_tasks:
+            active_raid_tasks[event.chat_id].cancel()
+        active_raids.add(event.chat_id)
+        try:
+            await event.delete()
+        except Exception:
+            pass
+        task = asyncio.create_task(_tcschud_worker(event.chat_id, reply_to_id, mention_tag, count))
+        active_raid_tasks[event.chat_id] = task
 
     # 4B. REPLY-TO-TAG HINDI ROAST (.hiraid [count]) & EMOJI RAID (.emjraid [count])
     async def _hiraid_worker(target_chat, reply_to_id, mention_tag, count):
@@ -1886,24 +2122,6 @@ async def start_userbot_session(session_string, owner_id):
         await msg.edit(full)
 
     # 10. GROUP, ADMIN, CLONE, RENAME/PIC, KICKME, DELME, FWD & AUTOPIN
-    async def _target_entity_from_event(event):
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            if rep and rep.sender_id:
-                try:
-                    return await ubot.get_entity(rep.sender_id)
-                except Exception:
-                    return rep.sender_id
-        parts = event.raw_text.split(maxsplit=1)
-        if len(parts) > 1 and parts[1].strip():
-            arg = parts[1].strip().split()[0]
-            try:
-                peer = int(arg) if arg.lstrip("-").isdigit() else arg
-                return await ubot.get_entity(peer)
-            except Exception:
-                return None
-        return None
-
     @ubot.on(events.NewMessage(pattern=r'^\.(ban|unban|kick|mute|unmute)\b', outgoing=True))
     async def admin_mod_handler(event):
         cmd = event.pattern_match.group(1)
@@ -2740,6 +2958,7 @@ async def start_userbot_session(session_string, owner_id):
             f"• **Active Raids:** `{len(active_raids)}`\n"
             f"• **RRAID Targets:** `{len(rraid_targets)}`\n"
             f"• **Echo Targets:** `{len(echo_targets)}`\n"
+            f"• **Sudo Users:** `{len(sudo_users)}`\n"
             f"• **Tracked Users:** `{len(user_history_store)}`\n"
             f"• **Uptime:** `{format_uptime()}`"
         )
