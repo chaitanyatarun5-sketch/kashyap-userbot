@@ -29,7 +29,7 @@ def run_web():
 threading.Thread(target=run_web, daemon=True).start()
 
 # ==========================================
-# KASHYAP USERBOT & HOSTING BOT (FULL FIXED EDITION)
+# KASHYAP USERBOT & HOSTING BOT (STEALTH + AUTO-RECONNECT EDITION)
 # OWNER: @PUNEET_17 (9167813132)
 # ==========================================
 
@@ -89,6 +89,7 @@ HELP_CATEGORIES = {
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "• `.raid [count]` — Heavy mixed raid (reply to tag)\n"
         "• `.tcschud [count]` — Heavy #tcs raid *(Owner/Sudo Only, Max 500)*\n"
+        "• `.tmkcchud [count]` — Heavy raid *(All Hosted Sessions, Max 800)*\n"
         "• `.hiraid [count]` — Hindi/Punjabi roast raid (reply to tag)\n"
         "• `.emjraid [count]` — Emoji raid (reply to tag)\n"
         "• `.engraid [count]` • `.praid [count]` • `.braid [count]`\n"
@@ -303,6 +304,28 @@ TCS_CHUD_RAIDS = [
     "#tcs YE BAAP TERI MAA KO CHODEGA 365 DIN 😈👁️",
     "#tcs YE BAAP TERI BHEN KI GAND KA SHER 🔥💣",
 ]
+
+# .tmkcchud RAID LINES (APNI CUSTOM LINES YAHAN YA tmkc_lines.txt MEIN ADD KAREIN)
+TMKC_CHUD_RAIDS = [
+    "⚡ KASHYAP PRIME RAID LINE #1 — AUKAT ME REH 🔥💀",
+    "⚡ KASHYAP PRIME RAID LINE #2 — SEEDHA JAWAB MILEGA 💣😈",
+    "⚡ KASHYAP PRIME RAID LINE #3 — KHEL KHATAM KAR DENGE ⚡🤡",
+]
+
+TMKC_FILE = "tmkc_lines.txt"
+
+
+def load_tmkc_lines():
+    if os.path.exists(TMKC_FILE):
+        try:
+            with open(TMKC_FILE, "r", encoding="utf-8") as f:
+                lines = [ln.strip() for ln in f.read().splitlines() if ln.strip()]
+                if lines:
+                    return lines
+        except Exception:
+            pass
+    return TMKC_CHUD_RAIDS
+
 
 # ONE-WORD & TUKDA HEAVY GAALI DATABASE (.oneraid ke liye tukda lines)
 TUKDA_RAIDS = [
@@ -680,29 +703,66 @@ def format_faraid(text):
 # IN-MEMORY STATES
 user_sessions = load_saved_sessions()
 active_logins = set()
-active_raids = set()
-active_raid_tasks = {}       # chat_id: asyncio.Task
-rraid_targets = set()        # (chat_id, user_id)
-echo_targets = set()         # (chat_id, user_id) for .echo mirror reply
+active_session_runners = {}  # owner_id: asyncio.Task
+active_raids = set()         # (owner_id, chat_id)
+active_raid_tasks = {}       # (owner_id, chat_id): asyncio.Task
+rraid_targets = set()        # (owner_id, chat_id, user_id)
+echo_targets = set()         # (owner_id, chat_id, user_id)
 clone_backups = {}           # owner_id: dict
-self_reacts = {}             # chat_id: emoji (for .ar)
-user_react_targets = {}      # chat_id: set of user_ids (for .uar)
-all_reacts = {}              # chat_id: [emojis] (for .rar)
-chat_welcomes = {}           # chat_id: {'text': str, 'media': file}
+self_reacts = {}             # (owner_id, chat_id): emoji
+user_react_targets = {}      # (owner_id, chat_id): set of user_ids
+all_reacts = {}              # (owner_id, chat_id): [emojis]
+chat_welcomes = {}           # (owner_id, chat_id): {'text': str, 'media': file}
 dm_block_enabled = {}        # owner_id: bool
 dm_welcome_enabled = {}      # owner_id: bool
 dm_welcomed_users = {}       # owner_id: set of user_ids
 dm_msg_counts = {}           # owner_id: {sender_id: int}
 dm_muted_users = {}          # owner_id: set of user_ids
 afk_status = {}              # owner_id: str (reason)
-autopin_chats = set()        # chat_id jahan group/chat auto-pin on hai
-dm_autopin_targets = set()   # user_id jahan DM auto-pin on hai
+autopin_chats = set()        # (owner_id, chat_id)
+dm_autopin_targets = set()   # (owner_id, user_id)
 interval_30m_tasks = {}      # (owner_id, chat_id): asyncio.Task
 
-# INITIALIZE LOOP & BOT CLIENT (LOCK-FREE STRINGSESSION)
+# INITIALIZE LOOP & BOT CLIENT (LOCK-FREE STRINGSESSION + AUTO RECONNECT)
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
-bot = TelegramClient(StringSession(), API_ID, API_HASH, loop=loop)
+bot = TelegramClient(
+    StringSession(),
+    API_ID,
+    API_HASH,
+    loop=loop,
+    connection_retries=None,
+    retry_delay=2,
+    auto_reconnect=True,
+)
+
+
+def launch_userbot_supervisor(session_string: str, owner_id: int):
+    """Ek hi owner ke liye duplicate supervisor nahi chalne deta aur crash/disconnect par auto-restart karta hai."""
+    existing = active_session_runners.get(owner_id)
+    if existing and not existing.done():
+        return existing
+    task = asyncio.create_task(_supervised_userbot_runner(session_string, owner_id))
+    active_session_runners[owner_id] = task
+    return task
+
+
+async def _supervised_userbot_runner(session_string: str, owner_id: int):
+    backoff = 3
+    while True:
+        # Agar session remove ho chuki hai toh supervisor band karein
+        if str(owner_id) not in user_sessions and owner_id not in user_sessions:
+            break
+        current_str = user_sessions.get(str(owner_id)) or session_string
+        try:
+            await start_userbot_session(current_str, owner_id)
+            backoff = 3
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            print(f"[Userbot Supervisor Restart] owner_id={owner_id} err={e}", flush=True)
+        await asyncio.sleep(backoff)
+        backoff = min(backoff * 2, 30)
 
 
 async def is_user_joined_channel(user_id: int) -> bool:
@@ -943,7 +1003,6 @@ async def owner_exec_cmd(event):
 async def owner_broadcast_cmd(event):
     if event.sender_id != OWNER_ID:
         return
-
     msg_text = (event.pattern_match.group(1) or "").strip()
     if not msg_text and event.is_reply:
         rep = await event.get_reply_message()
@@ -1133,10 +1192,19 @@ async def host_login_cb(event):
                 return
 
             session_str = client.session.save()
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
+
             user_sessions[str(sender_id)] = session_str
             save_sessions_to_disk(user_sessions)
 
-            asyncio.create_task(start_userbot_session(session_str, sender_id))
+            # Purana supervisor cancel karke naya supervisor start karein
+            old_t = active_session_runners.pop(sender_id, None)
+            if old_t and not old_t.done():
+                old_t.cancel()
+            launch_userbot_supervisor(session_str, sender_id)
 
             await conv.send_message(
                 "┏━「 ✅ **HOSTING COMPLETE** 」━┓\n"
@@ -1158,15 +1226,64 @@ async def host_login_cb(event):
         active_logins.discard(sender_id)
 
 
-# DYNAMIC USERBOT SESSION RUNNER
+# DYNAMIC USERBOT SESSION RUNNER (FULL STEALTH + KEEP-ALIVE WATCHDOG)
 async def start_userbot_session(session_string, owner_id):
-    ubot = TelegramClient(StringSession(session_string), API_ID, API_HASH)
+    ubot = TelegramClient(
+        StringSession(session_string),
+        API_ID,
+        API_HASH,
+        connection_retries=None,
+        retry_delay=2,
+        auto_reconnect=True,
+    )
     dm_muted_users.setdefault(owner_id, set())
     dm_welcome_enabled.setdefault(owner_id, True)
     dm_welcomed_users.setdefault(owner_id, set())
     dm_msg_counts.setdefault(owner_id, {})
     timebio_tasks = {}
     chup_muted_users = set()
+
+    def _rkey(chat_id):
+        return (owner_id, chat_id)
+
+    async def _stealth_delete(event):
+        """DM ya GC mein chalayi gayi command ka message turant delete karta hai taaki kisi ko na dikhe."""
+        try:
+            await event.delete()
+        except Exception:
+            pass
+
+    async def _saved_report(event, text):
+        """DM ya GC kahin bhi command chalayein, uska output/status sirf Saved Messages ('me') mein bhejta hai."""
+        clean_txt = str(text).replace("```", "").strip()
+        scope_label = f"DM (`{event.chat_id}`)" if event.is_private else f"GC (`{event.chat_id}`)"
+        formatted = f"🛡️ **{scope_label}:**\n```{clean_txt}```"
+        try:
+            await ubot.send_message("me", formatted[:3950])
+        except Exception:
+            pass
+
+    async def _smart_reply(event, text, delete_cmd=True):
+        """Kisi bhi DM ya GC mein koi message/reply nahi bhejega — command delete karke Saved Messages mein report dega."""
+        if delete_cmd:
+            await _stealth_delete(event)
+        await _saved_report(event, text)
+
+    # GLOBAL OUTGOING COMMAND STEALTH CLEANER (SABSE PEHLE CHALEGA)
+    @ubot.on(events.NewMessage(outgoing=True))
+    async def global_stealth_command_cleaner(event):
+        raw = (event.raw_text or "").strip()
+        if owner_id in afk_status and not raw.startswith(".afk"):
+            afk_status.pop(owner_id, None)
+
+        # Koi bhi '.' command ya '/welcome' chalate hi DM/GC se turant gayab
+        if raw.startswith(".") or raw.lower().startswith("/welcome"):
+            await _stealth_delete(event)
+            return
+
+        r_key = _rkey(event.chat_id)
+        if r_key in self_reacts:
+            await send_tg_reaction(event.chat_id, event.id, self_reacts[r_key])
 
     async def send_tg_reaction(target_chat, msg_id, emoji):
         try:
@@ -1226,42 +1343,42 @@ async def start_userbot_session(session_string, owner_id):
     @ubot.on(events.NewMessage(pattern=r'^\.addsudo\b', outgoing=True))
     async def addsudo_cmd(event):
         if event.sender_id != OWNER_ID:
-            await event.edit("⛔ **Sirf Owner hi sudo add kar sakta hai.**")
+            await _smart_reply(event, "⛔ Sirf Owner hi sudo add kar sakta hai.")
             return
         target = await _target_entity_from_event(event)
         target_id = getattr(target, "id", None) if target is not None and not isinstance(target, int) else target
         if not target_id:
-            await event.edit("ℹ️ **Istemaal:** Reply karein ya `.addsudo @username/id` likhein.")
+            await _smart_reply(event, "ℹ️ Istemaal: Reply karein ya .addsudo @username/id likhein.")
             return
         async with sudo_lock:
             sudo_users.add(int(target_id))
             save_sudo_users(sudo_users)
-        await event.edit(f"👑 **User `{target_id}` ko Sudo list mein add kar diya gaya hai.**")
+        await _smart_reply(event, f"👑 User {target_id} ko Sudo list mein add kar diya gaya hai.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.rmsudo\b', outgoing=True))
     async def rmsudo_cmd(event):
         if event.sender_id != OWNER_ID:
-            await event.edit("⛔ **Sirf Owner hi sudo remove kar sakta hai.**")
+            await _smart_reply(event, "⛔ Sirf Owner hi sudo remove kar sakta hai.")
             return
         target = await _target_entity_from_event(event)
         target_id = getattr(target, "id", None) if target is not None and not isinstance(target, int) else target
         if not target_id:
-            await event.edit("ℹ️ **Istemaal:** Reply karein ya `.rmsudo @username/id` likhein.")
+            await _smart_reply(event, "ℹ️ Istemaal: Reply karein ya .rmsudo @username/id likhein.")
             return
         async with sudo_lock:
             sudo_users.discard(int(target_id))
             save_sudo_users(sudo_users)
-        await event.edit(f"🗑️ **User `{target_id}` ko Sudo list se hata diya gaya hai.**")
+        await _smart_reply(event, f"🗑️ User {target_id} ko Sudo list se hata diya gaya hai.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.sudolist$', outgoing=True))
     async def sudolist_cmd(event):
         if not is_owner_or_sudo(event.sender_id):
             return
         if not sudo_users:
-            await event.edit("ℹ️ **Abhi koi Sudo user set nahi hai.**")
+            await _smart_reply(event, "ℹ️ Abhi koi Sudo user set nahi hai.")
             return
-        items = "\n".join(f"• `{uid}`" for uid in sorted(sudo_users))
-        await event.edit(f"🛡️ **Sudo Users (`{len(sudo_users)}`):**\n{items}")
+        items = "\n".join(f"• {uid}" for uid in sorted(sudo_users))
+        await _smart_reply(event, f"🛡️ Sudo Users ({len(sudo_users)}):\n{items}")
 
     # BACKGROUND NAME & USERNAME WATCHER
     @ubot.on(events.UserUpdate)
@@ -1285,87 +1402,72 @@ async def start_userbot_session(session_string, owner_id):
     # WELCOME FEATURE: SET WELCOME WITH PIC & TEXT
     @ubot.on(events.NewMessage(outgoing=True, pattern=r'^\/welcome'))
     async def set_welcome_handler(event):
-        chat_id = event.chat_id
+        w_key = _rkey(event.chat_id)
         text_arg = event.raw_text.replace('/welcome', '').strip()
 
         if event.is_reply:
             reply = await event.get_reply_message()
             text = text_arg or (reply.text if reply and reply.text else "Swagat hai! 👋")
             if reply and reply.media:
-                chat_welcomes[chat_id] = {'text': text, 'media': reply.media}
-                await event.edit("✅ **Welcome photo aur message set ho gaya hai.**")
+                chat_welcomes[w_key] = {'text': text, 'media': reply.media}
+                await _smart_reply(event, "✅ Welcome photo aur message set ho gaya hai.")
             else:
-                chat_welcomes[chat_id] = {'text': text, 'media': None}
-                await event.edit("✅ **Welcome message set ho gaya hai.**")
+                chat_welcomes[w_key] = {'text': text, 'media': None}
+                await _smart_reply(event, "✅ Welcome message set ho gaya hai.")
         elif event.media:
             text = text_arg or "Swagat hai! 👋"
-            chat_welcomes[chat_id] = {'text': text, 'media': event.media}
-            await event.edit("✅ **Welcome photo aur message set ho gaya hai.**")
+            chat_welcomes[w_key] = {'text': text, 'media': event.media}
+            await _smart_reply(event, "✅ Welcome photo aur message set ho gaya hai.")
         else:
-            await event.edit("ℹ️ **Istemaal:** Photo ke saath `/welcome [text]` bhejein ya photo par reply karein.")
+            await _smart_reply(event, "ℹ️ Istemaal: Photo ke saath /welcome [text] bhejein ya photo par reply karein.")
 
     # WELCOME TRIGGER ON NEW MEMBER
     @ubot.on(events.ChatAction)
     async def welcome_new_member(event):
         if event.user_joined or event.user_added:
-            chat_id = event.chat_id
-            if chat_id in chat_welcomes:
-                w_data = chat_welcomes[chat_id]
+            w_key = _rkey(event.chat_id)
+            if w_key in chat_welcomes:
+                w_data = chat_welcomes[w_key]
                 try:
                     if w_data['media']:
-                        await ubot.send_file(chat_id, w_data['media'], caption=w_data['text'])
+                        await ubot.send_file(event.chat_id, w_data['media'], caption=w_data['text'])
                     else:
-                        await ubot.send_message(chat_id, w_data['text'])
+                        await ubot.send_message(event.chat_id, w_data['text'])
                 except Exception:
                     pass
 
     # 1. AUTO-REACT (A): Self Messages Auto-React
-    @ubot.on(events.NewMessage(outgoing=True))
-    async def self_react_handler(event):
-        if owner_id in afk_status and not event.raw_text.startswith(".afk"):
-            afk_status.pop(owner_id, None)
-        raw = (event.raw_text or "").strip()
-        if raw.startswith(".") or raw.startswith("/"):
-            return
-        chat_id = event.chat_id
-        if chat_id in self_reacts:
-            await send_tg_reaction(chat_id, event.id, self_reacts[chat_id])
-
     @ubot.on(events.NewMessage(pattern=r'^\.ar\b', outgoing=True))
     async def ar_command(event):
         args = event.raw_text.split(maxsplit=1)
-        chat_id = event.chat_id
+        r_key = _rkey(event.chat_id)
         if len(args) < 2 or not args[1].strip():
-            await event.edit("ℹ️ **Istemaal:** `.ar 🔥`")
+            await _smart_reply(event, "ℹ️ Istemaal: .ar 🔥")
             return
         emoji = args[1].strip().split()[0]
-        ok = await send_tg_reaction(chat_id, event.id, emoji)
-        if ok:
-            self_reacts[chat_id] = emoji
-            await event.edit(f"✅ **Self Auto-React chalu:** {emoji}")
-        else:
-            await event.edit(f"❌ **Reaction nahi lag paaya (`{emoji}`). Kisi doosre emoji se try karein.**")
+        self_reacts[r_key] = emoji
+        await _smart_reply(event, f"✅ Self Auto-React chalu: {emoji}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.dar$', outgoing=True))
     async def dar_command(event):
-        chat_id = event.chat_id
-        if chat_id in self_reacts:
-            del self_reacts[chat_id]
-            await event.edit("🛑 **Self Auto-React band kar diya gaya hai.**")
+        r_key = _rkey(event.chat_id)
+        if r_key in self_reacts:
+            del self_reacts[r_key]
+            await _smart_reply(event, "🛑 Self Auto-React band kar diya gaya hai.")
         else:
-            await event.edit("ℹ️ Yahan Self Auto-React chalu nahi hai.")
+            await _smart_reply(event, "ℹ️ Yahan Self Auto-React chalu nahi hai.")
 
     # 2. AUTO-REACT (B): Target User Auto-React with '🔥'
     @ubot.on(events.NewMessage(incoming=True))
     async def uar_incoming_handler(event):
-        chat_id = event.chat_id
+        r_key = _rkey(event.chat_id)
         sender_id = event.sender_id
-        if chat_id in user_react_targets and sender_id in user_react_targets[chat_id]:
-            await send_tg_reaction(chat_id, event.id, "🔥")
+        if r_key in user_react_targets and sender_id in user_react_targets[r_key]:
+            await send_tg_reaction(event.chat_id, event.id, "🔥")
 
     @ubot.on(events.NewMessage(pattern=r'^\.uar\b', outgoing=True))
     async def uar_command(event):
-        chat_id = event.chat_id
+        r_key = _rkey(event.chat_id)
         args = event.raw_text.split()
         target_user = None
 
@@ -1378,85 +1480,81 @@ async def start_userbot_session(session_string, owner_id):
                 user_entity = await ubot.get_entity(username)
                 target_user = user_entity.id
             except Exception:
-                await event.edit("❌ **User ya username sahi nahi hai.**")
+                await _smart_reply(event, "❌ User ya username sahi nahi hai.")
                 return
 
         if target_user:
-            if chat_id not in user_react_targets:
-                user_react_targets[chat_id] = set()
-            user_react_targets[chat_id].add(target_user)
-            await event.edit("✅ **Target User Auto-React (`🔥`) chalu ho gaya hai.**")
+            if r_key not in user_react_targets:
+                user_react_targets[r_key] = set()
+            user_react_targets[r_key].add(target_user)
+            await _smart_reply(event, f"✅ Target User Auto-React (🔥) chalu: {target_user}")
         else:
-            await event.edit("ℹ️ **Istemaal:** Kisi message par reply karein ya `.uar @username` likhein.")
+            await _smart_reply(event, "ℹ️ Istemaal: Kisi message par reply karein ya .uar @username likhein.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.duar$', outgoing=True))
     async def duar_command(event):
-        chat_id = event.chat_id
-        if chat_id in user_react_targets:
-            del user_react_targets[chat_id]
-            await event.edit("🛑 **User Auto-React band kar diya gaya hai.**")
+        r_key = _rkey(event.chat_id)
+        if r_key in user_react_targets:
+            del user_react_targets[r_key]
+            await _smart_reply(event, "🛑 User Auto-React band kar diya gaya hai.")
         else:
-            await event.edit("ℹ️ Is chat mein koi User Auto-React chalu nahi hai.")
+            await _smart_reply(event, "ℹ️ Is chat mein koi User Auto-React chalu nahi hai.")
 
     # 3. AUTO-REACT (C): All Messages Auto-React with selected reactions
     @ubot.on(events.NewMessage(incoming=True))
     async def rar_incoming_handler(event):
-        chat_id = event.chat_id
-        if chat_id in all_reacts and all_reacts[chat_id]:
-            emoji = random.choice(all_reacts[chat_id])
-            await send_tg_reaction(chat_id, event.id, emoji)
+        r_key = _rkey(event.chat_id)
+        if r_key in all_reacts and all_reacts[r_key]:
+            emoji = random.choice(all_reacts[r_key])
+            await send_tg_reaction(event.chat_id, event.id, emoji)
 
     @ubot.on(events.NewMessage(pattern=r'^\.rar\b', outgoing=True))
     async def rar_command(event):
         args = event.raw_text.split()
-        chat_id = event.chat_id
+        r_key = _rkey(event.chat_id)
         emojis = [e.strip() for e in args[1:] if e.strip()]
         if not emojis:
-            await event.edit("ℹ️ **Istemaal:** `.rar 🔥 💀 ⚡`")
+            await _smart_reply(event, "ℹ️ Istemaal: .rar 🔥 💀 ⚡")
             return
-        ok = await send_tg_reaction(chat_id, event.id, emojis[0])
-        if ok:
-            all_reacts[chat_id] = emojis
-            await event.edit(f"✅ **All-Message Auto-React chalu:** {' '.join(emojis)}")
-        else:
-            await event.edit(f"❌ **All-Message Auto-React set nahi ho saka (`{emojis[0]}`).**")
+        all_reacts[r_key] = emojis
+        await _smart_reply(event, f"✅ All-Message Auto-React chalu: {' '.join(emojis)}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.drar$', outgoing=True))
     async def drar_command(event):
-        chat_id = event.chat_id
-        if chat_id in all_reacts:
-            del all_reacts[chat_id]
-            await event.edit("🛑 **All-Message Auto-React band kar diya gaya hai.**")
+        r_key = _rkey(event.chat_id)
+        if r_key in all_reacts:
+            del all_reacts[r_key]
+            await _smart_reply(event, "🛑 All-Message Auto-React band kar diya gaya hai.")
         else:
-            await event.edit("ℹ️ Is chat mein All-Message Auto-React chalu nahi hai.")
+            await _smart_reply(event, "ℹ️ Is chat mein All-Message Auto-React chalu nahi hai.")
 
     # 4. REPLY RAID (.rraid / .drraid) & MIRROR ECHO (.echo / .decho)
     @ubot.on(events.NewMessage(pattern=r'^\.rraid$', outgoing=True))
     async def rraid_start_cmd(event):
         if not event.is_reply:
-            await event.edit("ℹ️ **Kisi message par reply karke `.rraid` likhein.**")
+            await _smart_reply(event, "ℹ️ Kisi message par reply karke .rraid likhein.")
             return
         reply = await event.get_reply_message()
         if not reply.sender_id:
-            await event.edit("❌ **Target user ID nahi mil saki.**")
+            await _smart_reply(event, "❌ Target user ID nahi mil saki.")
             return
-        rraid_targets.add((event.chat_id, reply.sender_id))
-        await event.edit(f"✅ **RRAID chalu (`{reply.sender_id}`).**")
+        rraid_targets.add((owner_id, event.chat_id, reply.sender_id))
+        await _smart_reply(event, f"✅ RRAID chalu ({reply.sender_id}).")
 
     @ubot.on(events.NewMessage(pattern=r'^\.drraid$', outgoing=True))
     async def rraid_stop_cmd(event):
         if event.is_reply:
             reply = await event.get_reply_message()
-            rraid_targets.discard((event.chat_id, reply.sender_id))
-            await event.edit(f"🛑 **RRAID band (`{reply.sender_id}`).**")
+            rraid_targets.discard((owner_id, event.chat_id, reply.sender_id))
+            await _smart_reply(event, f"🛑 RRAID band ({reply.sender_id}).")
         else:
-            for item in [x for x in rraid_targets if x[0] == event.chat_id]:
+            for item in [x for x in rraid_targets if x[0] == owner_id and x[1] == event.chat_id]:
                 rraid_targets.discard(item)
-            await event.edit("🛑 **Is chat ke saare RRAID band kar diye gaye hain.**")
+            await _smart_reply(event, "🛑 Is chat ke saare RRAID band kar diye gaye hain.")
 
     @ubot.on(events.NewMessage(incoming=True))
     async def rraid_watcher(event):
-        if event.sender_id and (event.chat_id, event.sender_id) in rraid_targets:
+        if event.sender_id and (owner_id, event.chat_id, event.sender_id) in rraid_targets:
             try:
                 sender = await event.get_sender()
                 tag = f"[{getattr(sender, 'first_name', None) or 'User'}](tg://user?id={event.sender_id}) " if sender else ""
@@ -1469,29 +1567,29 @@ async def start_userbot_session(session_string, owner_id):
     @ubot.on(events.NewMessage(pattern=r'^\.echo$', outgoing=True))
     async def echo_start_cmd(event):
         if not event.is_reply:
-            await event.edit("ℹ️ **Kisi message par reply karke `.echo` likhein.**")
+            await _smart_reply(event, "ℹ️ Kisi message par reply karke .echo likhein.")
             return
         reply = await event.get_reply_message()
         if not reply.sender_id:
-            await event.edit("❌ **Target user ID nahi mil saki.**")
+            await _smart_reply(event, "❌ Target user ID nahi mil saki.")
             return
-        echo_targets.add((event.chat_id, reply.sender_id))
-        await event.edit(f"🔁 **Mirror Echo chalu (`{reply.sender_id}`).**")
+        echo_targets.add((owner_id, event.chat_id, reply.sender_id))
+        await _smart_reply(event, f"🔁 Mirror Echo chalu ({reply.sender_id}).")
 
     @ubot.on(events.NewMessage(pattern=r'^\.decho$', outgoing=True))
     async def echo_stop_cmd(event):
         if event.is_reply:
             reply = await event.get_reply_message()
-            echo_targets.discard((event.chat_id, reply.sender_id))
-            await event.edit(f"🛑 **Mirror Echo band (`{reply.sender_id}`).**")
+            echo_targets.discard((owner_id, event.chat_id, reply.sender_id))
+            await _smart_reply(event, f"🛑 Mirror Echo band ({reply.sender_id}).")
         else:
-            for item in [x for x in echo_targets if x[0] == event.chat_id]:
+            for item in [x for x in echo_targets if x[0] == owner_id and x[1] == event.chat_id]:
                 echo_targets.discard(item)
-            await event.edit("🛑 **Is chat ke saare Mirror Echo band kar diye gaye hain.**")
+            await _smart_reply(event, "🛑 Is chat ke saare Mirror Echo band kar diye gaye hain.")
 
     @ubot.on(events.NewMessage(incoming=True))
     async def echo_watcher(event):
-        if event.sender_id and (event.chat_id, event.sender_id) in echo_targets:
+        if event.sender_id and (owner_id, event.chat_id, event.sender_id) in echo_targets:
             mirror_txt = (event.raw_text or "").strip()
             if not mirror_txt:
                 return
@@ -1503,10 +1601,10 @@ async def start_userbot_session(session_string, owner_id):
                 pass
 
     # 4A. OWNER + SUDO ONLY .tcschud RAID (MAX LIMIT 500)
-    async def _tcschud_worker(target_chat, reply_to_id, mention_tag, count):
+    async def _tcschud_worker(r_key, target_chat, reply_to_id, mention_tag, count):
         try:
             for _ in range(count):
-                if target_chat not in active_raids:
+                if r_key not in active_raids:
                     break
                 line = random.choice(TCS_CHUD_RAIDS)
                 payload = _with_tag(line, mention_tag)
@@ -1521,8 +1619,8 @@ async def start_userbot_session(session_string, owner_id):
                     break
                 await asyncio.sleep(0.2)
         finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.tcschud\b'))
     async def tcschud_cmd(event):
@@ -1533,21 +1631,55 @@ async def start_userbot_session(session_string, owner_id):
         count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 25
         count = max(1, min(count, 500))
 
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
+        task = asyncio.create_task(_tcschud_worker(r_key, event.chat_id, reply_to_id, mention_tag, count))
+        active_raid_tasks[r_key] = task
+
+    # 4AA. ALL HOSTED SESSIONS .tmkcchud RAID (MAX LIMIT 800)
+    async def _tmkcchud_worker(r_key, target_chat, reply_to_id, mention_tag, count):
         try:
-            await event.delete()
-        except Exception:
-            pass
-        task = asyncio.create_task(_tcschud_worker(event.chat_id, reply_to_id, mention_tag, count))
-        active_raid_tasks[event.chat_id] = task
+            pool = load_tmkc_lines() or ["Line 1", "Line 2"]
+            for _ in range(count):
+                if r_key not in active_raids:
+                    break
+                line = random.choice(pool)
+                payload = _with_tag(line, mention_tag)
+                try:
+                    if reply_to_id:
+                        await ubot.send_message(target_chat, payload, reply_to=reply_to_id)
+                    else:
+                        await ubot.send_message(target_chat, payload)
+                except FloodWaitError as f:
+                    await asyncio.sleep(f.seconds + 0.5)
+                except Exception:
+                    break
+                await asyncio.sleep(0.25)
+        finally:
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
+
+    @ubot.on(events.NewMessage(pattern=r'^\.tmkcchud\b', outgoing=True))
+    async def tmkcchud_cmd(event):
+        reply_to_id, mention_tag = await _extract_reply_target(event)
+        parts = event.raw_text.split()
+        count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 25
+        count = max(1, min(count, 800))
+
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
+        task = asyncio.create_task(_tmkcchud_worker(r_key, event.chat_id, reply_to_id, mention_tag, count))
+        active_raid_tasks[r_key] = task
 
     # 4B. REPLY-TO-TAG HINDI ROAST (.hiraid [count]) & EMOJI RAID (.emjraid [count])
-    async def _hiraid_worker(target_chat, reply_to_id, mention_tag, count):
+    async def _hiraid_worker(r_key, target_chat, reply_to_id, mention_tag, count):
         try:
             for _ in range(count):
-                if target_chat not in active_raids:
+                if r_key not in active_raids:
                     break
                 line = random.choice(HINDI_ROAST_LINES)
                 payload = _with_tag(line, mention_tag)
@@ -1562,8 +1694,8 @@ async def start_userbot_session(session_string, owner_id):
                     break
                 await asyncio.sleep(0.35)
         finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.hiraid\b', outgoing=True))
     async def hiraid_cmd(event):
@@ -1572,20 +1704,17 @@ async def start_userbot_session(session_string, owner_id):
         count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 5
         count = max(1, min(count, 100))
 
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
-        task = asyncio.create_task(_hiraid_worker(event.chat_id, reply_to_id, mention_tag, count))
-        active_raid_tasks[event.chat_id] = task
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
+        task = asyncio.create_task(_hiraid_worker(r_key, event.chat_id, reply_to_id, mention_tag, count))
+        active_raid_tasks[r_key] = task
 
-    async def _emjraid_worker(target_chat, reply_to_id, mention_tag, count):
+    async def _emjraid_worker(r_key, target_chat, reply_to_id, mention_tag, count):
         try:
             for _ in range(count):
-                if target_chat not in active_raids:
+                if r_key not in active_raids:
                     break
                 emo = random.choice(EMJRAID_EMOJIS)
                 payload = _with_tag(emo, mention_tag)
@@ -1600,8 +1729,8 @@ async def start_userbot_session(session_string, owner_id):
                     break
                 await asyncio.sleep(0.3)
         finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.emjraid\b', outgoing=True))
     async def emjraid_cmd(event):
@@ -1610,23 +1739,20 @@ async def start_userbot_session(session_string, owner_id):
         count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 10
         count = max(1, min(count, 300))
 
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
-        task = asyncio.create_task(_emjraid_worker(event.chat_id, reply_to_id, mention_tag, count))
-        active_raid_tasks[event.chat_id] = task
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
+        task = asyncio.create_task(_emjraid_worker(r_key, event.chat_id, reply_to_id, mention_tag, count))
+        active_raid_tasks[r_key] = task
 
     # 5. SPAM / FASTSPAM / FLOOD / SLOWSPAM / REVSPAM (LIMIT 300)
-    async def _spam_worker(target_chat, count, text, delay, reverse_text=False, reply_to_id=None, mention_tag=None):
+    async def _spam_worker(r_key, target_chat, count, text, delay, reverse_text=False, reply_to_id=None, mention_tag=None):
         try:
             base_payload = text[::-1] if reverse_text else text
             payload = _with_tag(base_payload, mention_tag)
             for _ in range(count):
-                if target_chat not in active_raids:
+                if r_key not in active_raids:
                     break
                 try:
                     if reply_to_id:
@@ -1640,15 +1766,15 @@ async def start_userbot_session(session_string, owner_id):
                 if delay > 0:
                     await asyncio.sleep(delay)
         finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(spam|fastspam|flood|slowspam|revspam)\b', outgoing=True))
     async def spam_cmd_handler(event):
         cmd = event.pattern_match.group(1)
         parts = event.raw_text.split(maxsplit=2)
         if len(parts) < 3 or not parts[1].isdigit():
-            await event.edit(f"ℹ️ **Istemaal:** `.{cmd} [count] [text]`")
+            await _smart_reply(event, f"ℹ️ Istemaal: .{cmd} [count] [text]")
             return
         count = max(1, min(int(parts[1]), 300))
         text = parts[2]
@@ -1662,26 +1788,23 @@ async def start_userbot_session(session_string, owner_id):
         delay = delay_map.get(cmd, 0.25)
         reply_to_id, mention_tag = await _extract_reply_target(event)
 
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
         task = asyncio.create_task(_spam_worker(
-            event.chat_id, count, text, delay,
+            r_key, event.chat_id, count, text, delay,
             reverse_text=(cmd == "revspam"),
             reply_to_id=reply_to_id,
             mention_tag=mention_tag,
         ))
-        active_raid_tasks[event.chat_id] = task
+        active_raid_tasks[r_key] = task
 
     # 6. RAID & ONERAID (.raid / .oneraid — LIMIT 300)
-    async def _basic_raid_worker(target_chat, reply_to, mention_tag, count, single_only=False):
+    async def _basic_raid_worker(r_key, target_chat, reply_to, mention_tag, count, single_only=False):
         try:
             for _ in range(count):
-                if target_chat not in active_raids:
+                if r_key not in active_raids:
                     break
                 msg = _with_tag(random.choice(SINGLE_GAALIS) if single_only else random.choice(GAALIS), mention_tag)
                 try:
@@ -1695,8 +1818,8 @@ async def start_userbot_session(session_string, owner_id):
                     break
                 await asyncio.sleep(0.2)
         finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(raid|oneraid)\b', outgoing=True))
     async def basic_raid_handler(event):
@@ -1706,23 +1829,20 @@ async def start_userbot_session(session_string, owner_id):
         count = max(1, min(count, 300))
         reply_to_id, mention_tag = await _extract_reply_target(event)
 
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
         task = asyncio.create_task(_basic_raid_worker(
-            event.chat_id, reply_to_id, mention_tag, count, single_only=(cmd == "oneraid")
+            r_key, event.chat_id, reply_to_id, mention_tag, count, single_only=(cmd == "oneraid")
         ))
-        active_raid_tasks[event.chat_id] = task
+        active_raid_tasks[r_key] = task
 
     # 7. LANGUAGE RAIDS (.engraid / .praid / .braid — LIMIT 300)
-    async def _multi_lang_raid_worker(target_chat, reply_to, mention_tag, count, pool):
+    async def _multi_lang_raid_worker(r_key, target_chat, reply_to, mention_tag, count, pool):
         try:
             for _ in range(count):
-                if target_chat not in active_raids:
+                if r_key not in active_raids:
                     break
                 msg = _with_tag(random.choice(pool), mention_tag)
                 try:
@@ -1736,8 +1856,8 @@ async def start_userbot_session(session_string, owner_id):
                     break
                 await asyncio.sleep(0.2)
         finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(engraid|praid|braid)\b', outgoing=True))
     async def multi_lang_raid_handler(event):
@@ -1754,17 +1874,14 @@ async def start_userbot_session(session_string, owner_id):
         }
         pool = pools[cmd]
 
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
-        task = asyncio.create_task(_multi_lang_raid_worker(event.chat_id, reply_to_id, mention_tag, count, pool))
-        active_raid_tasks[event.chat_id] = task
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
+        task = asyncio.create_task(_multi_lang_raid_worker(r_key, event.chat_id, reply_to_id, mention_tag, count, pool))
+        active_raid_tasks[r_key] = task
 
-    # 8. STYLED, TAG & SPECIAL RAIDS (.araid, .saraid, .oaraid, .faraid, .earaid, .dmraid, .mraid, .delayraid, .emoraid, .emojispam, .mixraid, .tagraid, .capsraid, .slowraid, .badaid, .saraid2, .ultraid, .onetagall, .auto, .chup, .bol — LIMIT 300)
+    # 8. STYLED, TAG & SPECIAL RAIDS
     def _build_raid_payload(mode, event, custom_text=None):
         if custom_text:
             return custom_text
@@ -1798,10 +1915,10 @@ async def start_userbot_session(session_string, owner_id):
             return _build_raid_payload({"a": "araid", "s": "saraid", "o": "oaraid", "f": "faraid", "e": "earaid", "m": "mraid"}[choice], event)
         return base
 
-    async def _generic_raid_worker(target_chat, reply_to, mention_tag, count, mode, delay=0.2, custom_text=None):
+    async def _generic_raid_worker(r_key, target_chat, reply_to, mention_tag, count, mode, delay=0.2, custom_text=None):
         try:
             for _ in range(count):
-                if target_chat not in active_raids:
+                if r_key not in active_raids:
                     break
                 payload = _with_tag(_build_raid_payload(mode, None, custom_text=custom_text), mention_tag)
                 try:
@@ -1816,8 +1933,8 @@ async def start_userbot_session(session_string, owner_id):
                 if delay > 0:
                     await asyncio.sleep(delay)
         finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(araid|saraid|oaraid|faraid|earaid|mraid|emoraid|mixraid|tagraid|capsraid|slowraid|badaid|saraid2|ultraid)\b', outgoing=True))
     async def styled_raid_handler(event):
@@ -1830,65 +1947,56 @@ async def start_userbot_session(session_string, owner_id):
         delay = 1.2 if cmd == "slowraid" else 0.22
         reply_to_id, mention_tag = await _extract_reply_target(event)
 
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
         task = asyncio.create_task(_generic_raid_worker(
-            event.chat_id, reply_to_id, mention_tag, count, cmd, delay=delay
+            r_key, event.chat_id, reply_to_id, mention_tag, count, cmd, delay=delay
         ))
-        active_raid_tasks[event.chat_id] = task
+        active_raid_tasks[r_key] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.delayraid\b', outgoing=True))
     async def delayraid_handler(event):
         parts = event.raw_text.split()
         if len(parts) < 3:
-            await event.edit("ℹ️ **Istemaal:** `.delayraid [sec] [count]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .delayraid [sec] [count]")
             return
         try:
             delay = max(0.1, min(float(parts[1]), 60.0))
             count = max(1, min(int(parts[2]), 300))
         except ValueError:
-            await event.edit("❌ **Delay aur count number mein dein.**")
+            await _smart_reply(event, "❌ Delay aur count number mein dein.")
             return
         reply_to_id, mention_tag = await _extract_reply_target(event)
 
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
         task = asyncio.create_task(_generic_raid_worker(
-            event.chat_id, reply_to_id, mention_tag, count, "raid", delay=delay
+            r_key, event.chat_id, reply_to_id, mention_tag, count, "raid", delay=delay
         ))
-        active_raid_tasks[event.chat_id] = task
+        active_raid_tasks[r_key] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.emojispam\b', outgoing=True))
     async def emojispam_handler(event):
         parts = event.raw_text.split(maxsplit=3)
         if len(parts) < 4 or not parts[1].isdigit():
-            await event.edit("ℹ️ **Istemaal:** `.emojispam [count] [emoji] [text]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .emojispam [count] [emoji] [text]")
             return
         count = max(1, min(int(parts[1]), 300))
         emo = parts[2]
         txt = f"{emo} {parts[3]} {emo}"
         reply_to_id, mention_tag = await _extract_reply_target(event)
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
         task = asyncio.create_task(_spam_worker(
-            event.chat_id, count, txt, 0.15, reply_to_id=reply_to_id, mention_tag=mention_tag
+            r_key, event.chat_id, count, txt, 0.15, reply_to_id=reply_to_id, mention_tag=mention_tag
         ))
-        active_raid_tasks[event.chat_id] = task
+        active_raid_tasks[r_key] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmraid\b', outgoing=True))
     async def dmraid_handler(event):
@@ -1901,24 +2009,29 @@ async def start_userbot_session(session_string, owner_id):
         elif event.is_private:
             target_id = event.chat_id
         if not target_id:
-            await event.edit("ℹ️ **DM ya reply se `.dmraid [count]` chalayein.**")
+            await _smart_reply(event, "ℹ️ DM ya reply se .dmraid [count] chalayein.")
             return
-        await event.edit(f"🚀 **DM Raid shuru (`{count}` msgs)...**")
-        for _ in range(count):
-            if target_id not in active_raids and event.chat_id not in active_raids:
-                break
-            try:
-                await ubot.send_message(target_id, random.choice(GAALIS))
-            except FloodWaitError as f:
-                await asyncio.sleep(f.seconds + 0.5)
-            except Exception:
-                break
-            await asyncio.sleep(0.35)
+        r_key = _rkey(target_id)
+        active_raids.add(r_key)
+        await _saved_report(event, f"DM RAID STARTED: {count} msgs -> {target_id}")
+        try:
+            for _ in range(count):
+                if r_key not in active_raids:
+                    break
+                try:
+                    await ubot.send_message(target_id, random.choice(GAALIS))
+                except FloodWaitError as f:
+                    await asyncio.sleep(f.seconds + 0.5)
+                except Exception:
+                    break
+                await asyncio.sleep(0.35)
+        finally:
+            active_raids.discard(r_key)
 
-    async def _onetagall_worker(target_chat, custom_text, delay=1.2):
+    async def _onetagall_worker(r_key, target_chat, custom_text, delay=1.2):
         try:
             async for user in ubot.iter_participants(target_chat, limit=300):
-                if target_chat not in active_raids:
+                if r_key not in active_raids:
                     break
                 if getattr(user, "bot", False) or getattr(user, "deleted", False):
                     continue
@@ -1939,51 +2052,45 @@ async def start_userbot_session(session_string, owner_id):
                     break
                 await asyncio.sleep(delay)
         finally:
-            active_raids.discard(target_chat)
-            active_raid_tasks.pop(target_chat, None)
+            active_raids.discard(r_key)
+            active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.onetagall(?:\s+([\s\S]+))?$', outgoing=True))
     async def onetagall_cmd(event):
         if event.is_private:
-            await event.edit("ℹ️ **`.onetagall` group/channel chat mein chalayein.**")
+            await _smart_reply(event, "ℹ️ .onetagall group/channel chat mein chalayein.")
             return
         custom_text = (event.pattern_match.group(1) or "").strip()
         if not custom_text and event.is_reply:
             rep = await event.get_reply_message()
             custom_text = (rep.raw_text or "").strip() if rep else ""
         if not custom_text:
-            await event.edit("ℹ️ **Istemaal:** `.onetagall jo bolna hai wo likhein` (ya reply karke `.onetagall` likhein).")
+            await _smart_reply(event, "ℹ️ Istemaal: .onetagall jo bolna hai wo likhein.")
             return
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
-        task = asyncio.create_task(_onetagall_worker(event.chat_id, custom_text, delay=1.2))
-        active_raid_tasks[event.chat_id] = task
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
+        task = asyncio.create_task(_onetagall_worker(r_key, event.chat_id, custom_text, delay=1.2))
+        active_raid_tasks[r_key] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.auto\b', outgoing=True))
     async def auto_link_handler(event):
         parts = event.raw_text.split()
         if len(parts) < 3 or not parts[2].isdigit():
-            await event.edit("ℹ️ **Istemaal:** `.auto [link] [count]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .auto [link] [count]")
             return
         link = parts[1]
         count = max(1, min(int(parts[2]), 300))
         reply_to_id, mention_tag = await _extract_reply_target(event)
-        if event.chat_id in active_raid_tasks:
-            active_raid_tasks[event.chat_id].cancel()
-        active_raids.add(event.chat_id)
-        try:
-            await event.delete()
-        except Exception:
-            pass
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
         task = asyncio.create_task(_spam_worker(
-            event.chat_id, count, f"⚡ {link} ⚡", 0.3, reply_to_id=reply_to_id, mention_tag=mention_tag
+            r_key, event.chat_id, count, f"⚡ {link} ⚡", 0.3, reply_to_id=reply_to_id, mention_tag=mention_tag
         ))
-        active_raid_tasks[event.chat_id] = task
+        active_raid_tasks[r_key] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.chup$', outgoing=True))
     async def chup_cmd(event):
@@ -1991,19 +2098,19 @@ async def start_userbot_session(session_string, owner_id):
             rep = await event.get_reply_message()
             if rep.sender_id:
                 chup_muted_users.add(rep.sender_id)
-                await event.edit(f"🤫 **User `{rep.sender_id}` chup list mein add ho gaya.**")
+                await _smart_reply(event, f"🤫 CHUP COMMAND: TARGET SILENCED ({rep.sender_id})")
         else:
-            await event.edit("ℹ️ **Kisi message par reply karke `.chup` likhein.**")
+            await _smart_reply(event, "⚠️ CHUP COMMAND FAILED: KISI MESSAGE PAR REPLY KARKE .chup LIKHEIN.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.bol$', outgoing=True))
     async def bol_cmd(event):
         if event.is_reply:
             rep = await event.get_reply_message()
             chup_muted_users.discard(rep.sender_id)
-            await event.edit(f"🗣️ **User `{rep.sender_id}` chup list se hata diya gaya.**")
+            await _smart_reply(event, f"🗣️ BOL COMMAND: TARGET UNSILENCED ({rep.sender_id})")
         else:
             chup_muted_users.clear()
-            await event.edit("🗣️ **Chup list clear kar di gayi hai.**")
+            await _smart_reply(event, "🗣️ BOL COMMAND: CHUP LIST CLEARED.")
 
     @ubot.on(events.NewMessage(incoming=True))
     async def chup_watcher(event):
@@ -2013,9 +2120,9 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 pass
 
-    # 9. HACK & ANIMATION (50s HACKS INCLUDED)
+    # 9. HACK & ANIMATION (50s HACKS INCLUDED — COMMAND HIDDEN, ANIMATION RUNS CLEAN)
     async def _run_50s_hack(event, title, stages):
-        msg = await event.edit(f"⚡ **{title} INITIATED (50s)...**")
+        msg = await ubot.send_message(event.chat_id, f"⚡ **{title} INITIATED (50s)...**")
         total = 50
         step_dur = 2.0
         steps_count = int(total / step_dur)
@@ -2038,7 +2145,10 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 pass
             await asyncio.sleep(step_dur)
-        await msg.edit(f"✅ **{title} COMPLETE (50s) — BY {OWNER_NAME}!**")
+        try:
+            await msg.edit(f"✅ **{title} COMPLETE (50s) — BY {OWNER_NAME}!**")
+        except Exception:
+            pass
 
     @ubot.on(events.NewMessage(pattern=r'^\.(netghost|rootkit|cryptohack|zeroday)$', outgoing=True))
     async def hack_50s_handler(event):
@@ -2071,7 +2181,7 @@ async def start_userbot_session(session_string, owner_id):
             "pat": ["🤗 `PAT PAT...`", "💛 `NICE JOB`", "✨ `PAT DONE`"],
             "kiss": ["😘 `MUAH...`", "💋 `KISS SENT`", "💖 `DONE`"],
         }
-        msg = await event.edit(frames_map[cmd][0])
+        msg = await ubot.send_message(event.chat_id, frames_map[cmd][0])
         for fr in frames_map[cmd][1:]:
             await asyncio.sleep(0.7)
             try:
@@ -2085,7 +2195,7 @@ async def start_userbot_session(session_string, owner_id):
         parts = event.raw_text.split(maxsplit=1)
         n = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 10
         n = max(1, min(n, 50))
-        msg = await event.edit(f"⚡ `{cmd.upper()}` starting ({n} steps)...")
+        msg = await ubot.send_message(event.chat_id, f"⚡ `{cmd.upper()}` starting ({n} steps)...")
         for i in range(1, n + 1):
             if cmd == "glitch":
                 txt = f"⚡ `GLITCH_{i}x#$_%@{random.randint(10,99)}`"
@@ -2102,71 +2212,77 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 pass
             await asyncio.sleep(0.35)
-        await msg.edit(f"✅ `{cmd.upper()}` finished ({n} steps).")
+        try:
+            await msg.edit(f"✅ `{cmd.upper()}` finished ({n} steps).")
+        except Exception:
+            pass
 
     @ubot.on(events.NewMessage(pattern=r'^\.type\b', outgoing=True))
     async def type_anim_handler(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
-            await event.edit("ℹ️ **Istemaal:** `.type [text]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .type [text]")
             return
         full = parts[1].strip()
         step = max(1, len(full) // 8)
-        msg = await event.edit("▌")
+        msg = await ubot.send_message(event.chat_id, "▌")
         for idx in range(step, len(full) + 1, step):
             try:
                 await msg.edit(f"{full[:idx]}▌")
             except Exception:
                 pass
             await asyncio.sleep(0.25)
-        await msg.edit(full)
+        try:
+            await msg.edit(full)
+        except Exception:
+            pass
 
     # 10. GROUP, ADMIN, CLONE, RENAME/PIC, KICKME, DELME, FWD & AUTOPIN
     @ubot.on(events.NewMessage(pattern=r'^\.(ban|unban|kick|mute|unmute)\b', outgoing=True))
     async def admin_mod_handler(event):
         cmd = event.pattern_match.group(1)
         if event.is_private:
-            await event.edit("ℹ️ **Yeh command group/supergroup mein chalayein.**")
+            await _smart_reply(event, "ℹ️ Yeh command group/supergroup mein chalayein.")
             return
         target = await _target_entity_from_event(event)
         if not target:
-            await event.edit(f"ℹ️ **Istemaal:** Reply karein ya `.{cmd} @username/id` likhein.")
+            await _smart_reply(event, f"ℹ️ Istemaal: Reply karein ya .{cmd} @username/id likhein.")
             return
         try:
             if cmd == "ban":
                 await ubot.edit_permissions(event.chat_id, target, view_messages=False)
-                await event.edit("🔨 **User ban kar diya gaya.**")
+                await _smart_reply(event, "🔨 User ban kar diya gaya.")
             elif cmd == "unban":
                 await ubot.edit_permissions(event.chat_id, target, view_messages=True)
-                await event.edit("✅ **User unban ho gaya.**")
+                await _smart_reply(event, "✅ User unban ho gaya.")
             elif cmd == "kick":
                 await ubot.kick_participant(event.chat_id, target)
-                await event.edit("👢 **User kick kar diya gaya.**")
+                await _smart_reply(event, "👢 User kick kar diya gaya.")
             elif cmd == "mute":
                 await ubot.edit_permissions(event.chat_id, target, send_messages=False)
-                await event.edit("🔇 **User mute kar diya gaya.**")
+                await _smart_reply(event, "🔇 User mute kar diya gaya.")
             elif cmd == "unmute":
                 await ubot.edit_permissions(event.chat_id, target, send_messages=True)
-                await event.edit("🔊 **User unmute ho gaya.**")
+                await _smart_reply(event, "🔊 User unmute ho gaya.")
         except Exception as e:
-            await event.edit(f"❌ **Admin action fail:** `{e}`")
+            await _smart_reply(event, f"❌ Admin action fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.(pin|unpin)$', outgoing=True))
     async def pin_unpin_handler(event):
         cmd = event.pattern_match.group(1)
         if not event.is_reply:
-            await event.edit(f"ℹ️ **Message par reply karke `.{cmd}` likhein.**")
+            await _smart_reply(event, f"ℹ️ Message par reply karke .{cmd} likhein.")
             return
         rep = await event.get_reply_message()
         try:
             if cmd == "pin":
                 await ubot.pin_message(event.chat_id, rep.id, notify=False)
-                await event.edit("📌 **Message pin kar diya gaya.**")
+                await _smart_reply(event, "📌 Message pin kar diya gaya.")
             else:
                 await ubot.unpin_message(event.chat_id, rep.id)
-                await event.edit("📍 **Message unpin kar diya gaya.**")
+                await _smart_reply(event, "📍 Message unpin kar diya gaya.")
         except Exception as e:
-            await event.edit(f"❌ **Pin/Unpin fail:** `{e}`")
+            await _smart_reply(event, f"❌ Pin/Unpin fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.del$', outgoing=True))
     async def del_msg_handler(event):
@@ -2176,17 +2292,11 @@ async def start_userbot_session(session_string, owner_id):
                 await rep.delete()
             except Exception:
                 pass
-        try:
-            await event.delete()
-        except Exception:
-            pass
+        await _stealth_delete(event)
 
     @ubot.on(events.NewMessage(pattern=r'^\.delme$', outgoing=True))
     async def delme_msg_handler(event):
-        try:
-            await event.delete()
-        except Exception:
-            pass
+        await _stealth_delete(event)
         if event.is_reply:
             rep = await event.get_reply_message()
             if rep and rep.out:
@@ -2198,40 +2308,36 @@ async def start_userbot_session(session_string, owner_id):
     @ubot.on(events.NewMessage(pattern=r'^\.fwd$', outgoing=True))
     async def fwd_msg_handler(event):
         if not event.is_reply:
-            await event.edit("ℹ️ **Kisi message par reply karke `.fwd` likhein.**")
+            await _smart_reply(event, "ℹ️ Kisi message par reply karke .fwd likhein.")
             return
         rep = await event.get_reply_message()
         try:
             await ubot.forward_messages(event.chat_id, rep)
-            try:
-                await event.delete()
-            except Exception:
-                pass
         except Exception as e:
-            await event.edit(f"❌ **Forward fail:** `{e}`")
+            await _smart_reply(event, f"❌ Forward fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.kickme$', outgoing=True))
     async def kickme_handler(event):
         if event.is_private:
-            await event.edit("ℹ️ **Group/channel mein `.kickme` chalayein.**")
+            await _smart_reply(event, "ℹ️ Group/channel mein .kickme chalayein.")
             return
-        await event.edit("👋 **Group se leave ho raha hoon...**")
         try:
             ent = await ubot.get_entity(event.chat_id)
             await ubot(LeaveChannelRequest(channel=ent))
+            await _smart_reply(event, f"👋 Group leave ho gaya ({event.chat_id}).")
         except Exception as e:
-            await event.edit(f"❌ **Leave fail:** `{e}`")
+            await _smart_reply(event, f"❌ Leave fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.invite$', outgoing=True))
     async def invite_link_handler(event):
         if event.is_private:
-            await event.edit("ℹ️ **Group/channel mein `.invite` chalayein.**")
+            await _smart_reply(event, "ℹ️ Group/channel mein .invite chalayein.")
             return
         try:
             exp = await ubot(ExportChatInviteRequest(peer=event.chat_id))
-            await event.edit(f"🔗 **Invite Link:** {exp.link}")
+            await _smart_reply(event, f"🔗 Invite Link: {exp.link}")
         except Exception as e:
-            await event.edit(f"❌ **Link nahi ban saka:** `{e}`")
+            await _smart_reply(event, f"❌ Link nahi ban saka: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.purge\b', outgoing=True))
     async def purge_handler(event):
@@ -2245,13 +2351,13 @@ async def start_userbot_session(session_string, owner_id):
         try:
             await ubot.delete_messages(event.chat_id, ids)
         except Exception as e:
-            await event.edit(f"❌ **Purge fail:** `{e}`")
+            await _smart_reply(event, f"❌ Purge fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.clone\b', outgoing=True))
     async def clone_profile_handler(event):
         target = await _target_entity_from_event(event)
         if not target:
-            await event.edit("ℹ️ **Istemaal:** Reply karein ya `.clone @username/id` likhein.")
+            await _smart_reply(event, "ℹ️ Istemaal: Reply karein ya .clone @username/id likhein.")
             return
         tmp_path = None
         try:
@@ -2296,9 +2402,9 @@ async def start_userbot_session(session_string, owner_id):
                     up_file = await ubot.upload_file(dl)
                     await ubot(UploadProfilePhotoRequest(file=up_file))
 
-            await event.edit(f"🧬 **Profile clone ho gaya:** `{t_first}`")
+            await _smart_reply(event, f"🧬 Profile clone ho gaya: {t_first}")
         except Exception as e:
-            await event.edit(f"❌ **Clone fail:** `{e}`")
+            await _smart_reply(event, f"❌ Clone fail: {e}")
         finally:
             if tmp_path and os.path.exists(tmp_path):
                 try:
@@ -2310,7 +2416,7 @@ async def start_userbot_session(session_string, owner_id):
     async def rmclone_profile_handler(event):
         bak = clone_backups.get(owner_id)
         if not bak:
-            await event.edit("ℹ️ **Koi clone backup saved nahi hai.**")
+            await _smart_reply(event, "ℹ️ Koi clone backup saved nahi hai.")
             return
         try:
             await ubot(UpdateProfileRequest(
@@ -2324,34 +2430,34 @@ async def start_userbot_session(session_string, owner_id):
                 await ubot(DeletePhotosRequest(id=cur_photos))
             if bak.get("uploaded_photo"):
                 await ubot(UploadProfilePhotoRequest(file=bak["uploaded_photo"]))
-            await event.edit("♻️ **Original profile restore ho gaya.**")
+            await _smart_reply(event, "♻️ Original profile restore ho gaya.")
         except Exception as e:
-            await event.edit(f"❌ **Restore fail:** `{e}`")
+            await _smart_reply(event, f"❌ Restore fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.nc\b', outgoing=True))
     async def rename_chat_handler(event):
         if event.is_private:
-            await event.edit("ℹ️ **Group/channel mein `.nc <name>` chalayein.**")
+            await _smart_reply(event, "ℹ️ Group/channel mein .nc <name> chalayein.")
             return
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
-            await event.edit("ℹ️ **Istemaal:** `.nc <new group name>`")
+            await _smart_reply(event, "ℹ️ Istemaal: .nc <new group name>")
             return
         new_title = parts[1].strip()
         try:
             await ubot(EditTitleRequest(channel=event.chat_id, title=new_title))
-            await event.edit(f"✏️ **Group naam badal gaya:** `{new_title}`")
+            await _smart_reply(event, f"✏️ Group naam badal gaya: {new_title}")
         except Exception as e:
-            await event.edit(f"❌ **Rename fail:** `{e}`")
+            await _smart_reply(event, f"❌ Rename fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.setpic$', outgoing=True))
     async def set_group_pic_handler(event):
         if event.is_private:
-            await event.edit("ℹ️ **Group/channel mein `.setpic` chalayein.**")
+            await _smart_reply(event, "ℹ️ Group/channel mein .setpic chalayein.")
             return
         media_msg = event if event.media else (await event.get_reply_message() if event.is_reply else None)
         if not media_msg or not media_msg.media:
-            await event.edit("ℹ️ **Photo ke saath `.setpic` bhejein ya photo par reply karein.**")
+            await _smart_reply(event, "ℹ️ Photo ke saath .setpic bhejein ya photo par reply karein.")
             return
         tmp_path = None
         try:
@@ -2360,13 +2466,13 @@ async def start_userbot_session(session_string, owner_id):
             tmp_path = tmp_f.name
             dl = await ubot.download_media(media_msg.media, file=tmp_path)
             if not dl or not os.path.exists(dl):
-                await event.edit("❌ **Photo download nahi ho saki.**")
+                await _smart_reply(event, "❌ Photo download nahi ho saki.")
                 return
             up_file = await ubot.upload_file(dl)
             await ubot(EditPhotoRequest(channel=event.chat_id, photo=up_file))
-            await event.edit("🖼️ **Group photo update ho gayi.**")
+            await _smart_reply(event, "🖼️ Group photo update ho gayi.")
         except Exception as e:
-            await event.edit(f"❌ **Setpic fail:** `{e}`")
+            await _smart_reply(event, f"❌ Setpic fail: {e}")
         finally:
             if tmp_path and os.path.exists(tmp_path):
                 try:
@@ -2378,40 +2484,40 @@ async def start_userbot_session(session_string, owner_id):
     async def autopin_handler(event):
         parts = event.raw_text.split()
         if len(parts) < 2:
-            await event.edit("ℹ️ **Istemaal:** `.autopin on [chat_id]` ya `.autopin off [chat_id]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .autopin on [chat_id] ya .autopin off [chat_id]")
             return
         mode = parts[1].lower()
         cid = int(parts[2]) if len(parts) > 2 and parts[2].lstrip("-").isdigit() else event.chat_id
         if mode == "on":
-            autopin_chats.add(cid)
-            await event.edit(f"📌 **AutoPin ON (`{cid}`).**")
+            autopin_chats.add(_rkey(cid))
+            await _smart_reply(event, f"📌 AutoPin ON ({cid}).")
         elif mode == "off":
-            autopin_chats.discard(cid)
-            await event.edit(f"📍 **AutoPin OFF (`{cid}`).**")
+            autopin_chats.discard(_rkey(cid))
+            await _smart_reply(event, f"📍 AutoPin OFF ({cid}).")
         else:
-            await event.edit("ℹ️ **Istemaal:** `.autopin on|off [chat_id]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .autopin on|off [chat_id]")
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmautopin\b', outgoing=True))
     async def dm_autopin_handler(event):
         parts = event.raw_text.split()
         if len(parts) < 2:
-            await event.edit("ℹ️ **Istemaal:** `.dmautopin on|off [user_id]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .dmautopin on|off [user_id]")
             return
         mode = parts[1].lower()
         tid = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else (event.chat_id if event.is_private else None)
         if not tid:
-            await event.edit("ℹ️ **DM mein chalayein ya user_id dein.**")
+            await _smart_reply(event, "ℹ️ DM mein chalayein ya user_id dein.")
             return
         if mode == "on":
-            dm_autopin_targets.add(tid)
-            await event.edit(f"📌 **DM AutoPin ON (`{tid}`).**")
+            dm_autopin_targets.add(_rkey(tid))
+            await _smart_reply(event, f"📌 DM AutoPin ON ({tid}).")
         elif mode == "off":
-            dm_autopin_targets.discard(tid)
-            await event.edit(f"📍 **DM AutoPin OFF (`{tid}`).**")
+            dm_autopin_targets.discard(_rkey(tid))
+            await _smart_reply(event, f"📍 DM AutoPin OFF ({tid}).")
 
     @ubot.on(events.NewMessage(incoming=True))
     async def autopin_incoming_watcher(event):
-        if event.chat_id in autopin_chats or (event.is_private and event.sender_id in dm_autopin_targets):
+        if _rkey(event.chat_id) in autopin_chats or (event.is_private and _rkey(event.sender_id) in dm_autopin_targets):
             try:
                 await ubot.pin_message(event.chat_id, event.id, notify=False)
             except Exception:
@@ -2421,14 +2527,10 @@ async def start_userbot_session(session_string, owner_id):
     async def tag_list_handler(event):
         cmd = event.pattern_match.group(1)
         if event.is_private:
-            await event.edit("ℹ️ **Group/channel mein chalayein.**")
+            await _smart_reply(event, "ℹ️ Group/channel mein chalayein.")
             return
         parts = event.raw_text.split(maxsplit=1)
         extra = parts[1].strip() if len(parts) > 1 else ""
-        try:
-            await event.delete()
-        except Exception:
-            pass
         mentions = []
         filter_arg = ChannelParticipantsAdmins if cmd == "admins" else (ChannelParticipantsBots if cmd == "bots" else None)
         async for u in ubot.iter_participants(event.chat_id, filter=filter_arg, limit=80):
@@ -2437,7 +2539,7 @@ async def start_userbot_session(session_string, owner_id):
             name = (getattr(u, "first_name", None) or getattr(u, "username", None) or "User").strip()
             mentions.append(f"[{name}](tg://user?id={u.id})")
         if not mentions:
-            await ubot.send_message(event.chat_id, "ℹ️ **Koi member list mein nahi mila.**")
+            await _smart_reply(event, "ℹ️ Koi member list mein nahi mila.")
             return
         for i in range(0, len(mentions), 8):
             chunk = " • ".join(mentions[i:i + 8])
@@ -2450,54 +2552,54 @@ async def start_userbot_session(session_string, owner_id):
     async def dmblock_cmd(event):
         mode = event.pattern_match.group(1).lower()
         dm_block_enabled[owner_id] = (mode == "on")
-        await event.edit(f"🛡️ **DM Auto-Block `{mode.upper()}`.**")
+        await _smart_reply(event, f"🛡️ DM Auto-Block {mode.upper()}.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmwelcome\s+(on|off|reset)$', outgoing=True))
     async def dmwelcome_cmd(event):
         mode = event.pattern_match.group(1).lower()
         if mode == "on":
             dm_welcome_enabled[owner_id] = True
-            await event.edit("✅ **DM Auto-Welcome `ON`.**")
+            await _smart_reply(event, "✅ DM Auto-Welcome ON.")
         elif mode == "off":
             dm_welcome_enabled[owner_id] = False
-            await event.edit("🛑 **DM Auto-Welcome `OFF`.**")
+            await _smart_reply(event, "🛑 DM Auto-Welcome OFF.")
         else:
             dm_welcomed_users[owner_id] = set()
             dm_msg_counts[owner_id] = {}
-            await event.edit("🔄 **DM Welcome list aur message count reset ho gayi.**")
+            await _smart_reply(event, "🔄 DM Welcome list aur message count reset ho gayi.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmcount$', outgoing=True))
     async def dmcount_cmd(event):
         if not event.is_private:
-            await event.edit("ℹ️ **DM chat mein `.dmcount` chalayein.**")
+            await _smart_reply(event, "ℹ️ DM chat mein .dmcount chalayein.")
             return
         cnt = dm_msg_counts.setdefault(owner_id, {}).get(event.chat_id, 0)
-        await event.edit(f"💬 **Is DM user ke total messages:** `{cnt}`")
+        await _smart_reply(event, f"💬 Is DM user ke total messages: {cnt}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.resetdm$', outgoing=True))
     async def resetdm_cmd(event):
         if not event.is_private:
-            await event.edit("ℹ️ **DM chat mein `.resetdm` chalayein.**")
+            await _smart_reply(event, "ℹ️ DM chat mein .resetdm chalayein.")
             return
         dm_msg_counts.setdefault(owner_id, {})[event.chat_id] = 0
         dm_welcomed_users.setdefault(owner_id, set()).discard(event.chat_id)
-        await event.edit("🔄 **Is DM user ka counter aur welcome reset ho gaya.**")
+        await _smart_reply(event, "🔄 Is DM user ka counter aur welcome reset ho gaya.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmmute$', outgoing=True))
     async def dmmute_cmd(event):
         if not event.is_private:
-            await event.edit("ℹ️ **DM chat mein `.dmmute` chalayein.**")
+            await _smart_reply(event, "ℹ️ DM chat mein .dmmute chalayein.")
             return
         dm_muted_users[owner_id].add(event.chat_id)
-        await event.edit("🔇 **Is DM user ke messages auto-delete honge.**")
+        await _smart_reply(event, "🔇 Is DM user ke messages auto-delete honge.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.undmmute$', outgoing=True))
     async def undmmute_cmd(event):
         if not event.is_private:
-            await event.edit("ℹ️ **DM chat mein `.undmmute` chalayein.**")
+            await _smart_reply(event, "ℹ️ DM chat mein .undmmute chalayein.")
             return
         dm_muted_users[owner_id].discard(event.chat_id)
-        await event.edit("🔊 **Is DM user ka mute hata diya gaya.**")
+        await _smart_reply(event, "🔊 Is DM user ka mute hata diya gaya.")
 
     @ubot.on(events.NewMessage(incoming=True, func=lambda e: e.is_private))
     async def dm_incoming_handler(event):
@@ -2550,66 +2652,70 @@ async def start_userbot_session(session_string, owner_id):
     async def say30_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
-            await event.edit("ℹ️ **Istemaal:** `.say30 [text]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .say30 [text]")
             return
-        key = (owner_id, event.chat_id)
+        key = _rkey(event.chat_id)
         if key in interval_30m_tasks:
             interval_30m_tasks[key].cancel()
         interval_30m_tasks[key] = asyncio.create_task(_say30_worker(key, event.chat_id, parts[1].strip()))
-        await event.edit("⏰ **Har 30 minute baad message bhejne ka timer chalu ho gaya.**")
+        await _smart_reply(event, "⏰ Har 30 minute baad message bhejne ka timer chalu ho gaya.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.stop30$', outgoing=True))
     async def stop30_cmd(event):
-        key = (owner_id, event.chat_id)
+        key = _rkey(event.chat_id)
         t = interval_30m_tasks.pop(key, None)
         if t:
             t.cancel()
-            await event.edit("🛑 **30-minute timer band kar diya gaya.**")
+            await _smart_reply(event, "🛑 30-minute timer band kar diya gaya.")
         else:
-            await event.edit("ℹ️ **Is chat mein koi 30-minute timer nahi chal raha.**")
+            await _smart_reply(event, "ℹ️ Is chat mein koi 30-minute timer nahi chal raha.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.stop$', outgoing=True))
     async def stop_cmd(event):
-        cid = event.chat_id
-        active_raids.discard(cid)
-        t = active_raid_tasks.pop(cid, None)
+        r_key = _rkey(event.chat_id)
+        active_raids.discard(r_key)
+        t = active_raid_tasks.pop(r_key, None)
         if t:
             t.cancel()
-        for item in [x for x in rraid_targets if x[0] == cid]:
+        for item in [x for x in rraid_targets if x[0] == owner_id and x[1] == event.chat_id]:
             rraid_targets.discard(item)
-        for item in [x for x in echo_targets if x[0] == cid]:
+        for item in [x for x in echo_targets if x[0] == owner_id and x[1] == event.chat_id]:
             echo_targets.discard(item)
         chup_muted_users.clear()
-        await event.edit("🛑 **Is chat ki active raid/echo/chup tasks rok di gayi hain.**")
+        await _smart_reply(event, "🛑 Is chat ki active raid/echo/chup tasks rok di gayi hain.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.stopall$', outgoing=True))
     async def stopall_cmd(event):
-        active_raids.clear()
-        for t in list(active_raid_tasks.values()):
-            t.cancel()
-        active_raid_tasks.clear()
-        rraid_targets.clear()
-        echo_targets.clear()
+        for k in [x for x in active_raids if x[0] == owner_id]:
+            active_raids.discard(k)
+        for k in [x for x in active_raid_tasks if x[0] == owner_id]:
+            t = active_raid_tasks.pop(k, None)
+            if t:
+                t.cancel()
+        for item in [x for x in rraid_targets if x[0] == owner_id]:
+            rraid_targets.discard(item)
+        for item in [x for x in echo_targets if x[0] == owner_id]:
+            echo_targets.discard(item)
         chup_muted_users.clear()
-        await event.edit("🛑 **Sabhi active raids aur tasks rok diye gaye hain.**")
+        await _smart_reply(event, "🛑 Sabhi active raids aur tasks rok diye gaye hain.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.wipe$', outgoing=True))
     async def wipe_chat_cmd(event):
-        cid = event.chat_id
-        active_raids.discard(cid)
-        t = active_raid_tasks.pop(cid, None)
+        r_key = _rkey(event.chat_id)
+        active_raids.discard(r_key)
+        t = active_raid_tasks.pop(r_key, None)
         if t:
             t.cancel()
-        for item in [x for x in rraid_targets if x[0] == cid]:
+        for item in [x for x in rraid_targets if x[0] == owner_id and x[1] == event.chat_id]:
             rraid_targets.discard(item)
-        for item in [x for x in echo_targets if x[0] == cid]:
+        for item in [x for x in echo_targets if x[0] == owner_id and x[1] == event.chat_id]:
             echo_targets.discard(item)
-        self_reacts.pop(cid, None)
-        user_react_targets.pop(cid, None)
-        all_reacts.pop(cid, None)
-        autopin_chats.discard(cid)
+        self_reacts.pop(r_key, None)
+        user_react_targets.pop(r_key, None)
+        all_reacts.pop(r_key, None)
+        autopin_chats.discard(r_key)
         chup_muted_users.clear()
-        await event.edit("🧹 **Chat wipe complete (raids, echo, reacts, autopin, chup reset).**")
+        await _smart_reply(event, "🧹 Chat wipe complete (raids, echo, reacts, autopin, chup reset).")
 
     @ubot.on(events.NewMessage(pattern=r'^\.clear$', outgoing=True))
     async def clear_cmd(event):
@@ -2617,9 +2723,7 @@ async def start_userbot_session(session_string, owner_id):
 
     @ubot.on(events.NewMessage(pattern=r'^\.restart$', outgoing=True))
     async def restart_userbot_cmd(event):
-        await event.edit("🔄 **Userbot session refresh ho raha hai...**")
-        asyncio.create_task(start_userbot_session(session_string, owner_id))
-        await asyncio.sleep(0.5)
+        await _smart_reply(event, "🔄 Userbot session refresh ho raha hai...")
         try:
             await ubot.disconnect()
         except Exception:
@@ -2627,7 +2731,7 @@ async def start_userbot_session(session_string, owner_id):
 
     @ubot.on(events.NewMessage(pattern=r'^\.help$', outgoing=True))
     async def ubot_help_cmd(event):
-        await event.edit(STATIC_COMMANDS_TEXT[:3950])
+        await _smart_reply(event, STATIC_COMMANDS_TEXT[:3950])
 
     # 12. FUN, TEXT & EXTRA UTILITIES
     @ubot.on(events.NewMessage(pattern=r'^\.(history|nh)\b', outgoing=True))
@@ -2640,7 +2744,7 @@ async def start_userbot_session(session_string, owner_id):
                 target = None
 
         if not target:
-            await event.edit("ℹ️ **Istemaal:** Reply karein ya `.history @username/id` (ya `.nh @username/id`) likhein.")
+            await _smart_reply(event, "ℹ️ Istemaal: Reply karein ya .history @username/id (ya .nh @username/id) likhein.")
             return
 
         await record_user_identity(target)
@@ -2654,19 +2758,19 @@ async def start_userbot_session(session_string, owner_id):
         cur_name = _full_name_of(target)
         cur_uname = f"@{target.username}" if getattr(target, "username", None) else "None"
 
-        name_lines = [f"  • `{item['value']}` *({item['at']})*" for item in names[-8:]] or [f"  • `{cur_name}`"]
-        uname_lines = [f"  • `{item['value']}` *({item['at']})*" for item in usernames[-8:]] or [f"  • `{cur_uname}`"]
+        name_lines = [f"  • {item['value']} ({item['at']})" for item in names[-8:]] or [f"  • {cur_name}"]
+        uname_lines = [f"  • {item['value']} ({item['at']})" for item in usernames[-8:]] or [f"  • {cur_uname}"]
 
         text = (
-            f"🕵️ **Name & Username History**\n"
-            f"• **User ID:** `{target.id}`\n"
-            f"• **Current Name:** `{cur_name}`\n"
-            f"• **Current Username:** `{cur_uname}`\n"
-            f"• **Last Tracked:** `{last_seen}`\n\n"
-            f"📝 **Names (`{len(names)}`):**\n" + "\n".join(name_lines) + "\n\n"
-            f"🔗 **Usernames (`{len(usernames)}`):**\n" + "\n".join(uname_lines)
+            f"🕵️ Name & Username History\n"
+            f"• User ID: {target.id}\n"
+            f"• Current Name: {cur_name}\n"
+            f"• Current Username: {cur_uname}\n"
+            f"• Last Tracked: {last_seen}\n\n"
+            f"📝 Names ({len(names)}):\n" + "\n".join(name_lines) + "\n\n"
+            f"🔗 Usernames ({len(usernames)}):\n" + "\n".join(uname_lines)
         )
-        await event.edit(text[:3950])
+        await _smart_reply(event, text[:3950])
 
     @ubot.on(events.NewMessage(pattern=r'^\.roast$', outgoing=True))
     async def roast_cmd(event):
@@ -2674,30 +2778,26 @@ async def start_userbot_session(session_string, owner_id):
         if event.is_reply:
             rep = await event.get_reply_message()
             await rep.reply(f"🔥 {txt}")
-            try:
-                await event.delete()
-            except Exception:
-                pass
         else:
-            await event.edit(f"🔥 {txt}")
+            await _smart_reply(event, f"🔥 {txt}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.(iq|love|toss|dice|coin|rate)\b', outgoing=True))
     async def fun_misc_cmd(event):
         cmd = event.pattern_match.group(1)
         val = random.randint(1, 100)
         if cmd == "iq":
-            await event.edit(f"🧠 **IQ Score:** `{val}`")
+            await _smart_reply(event, f"🧠 IQ Score: {val}")
         elif cmd == "love":
-            await event.edit(f"💘 **Match Meter:** `{val}%`")
+            await _smart_reply(event, f"💘 Match Meter: {val}%")
         elif cmd == "toss":
-            await event.edit(f"🪙 **Toss:** `{random.choice(['Heads', 'Tails'])}`")
+            await _smart_reply(event, f"🪙 Toss: {random.choice(['Heads', 'Tails'])}")
         elif cmd == "coin":
-            await event.edit(f"🪙 **Coin:** `{random.choice(['Chit (Heads)', 'Pat (Tails)'])}`")
+            await _smart_reply(event, f"🪙 Coin: {random.choice(['Chit (Heads)', 'Pat (Tails)'])}")
         elif cmd == "dice":
-            await event.edit(f"🎲 **Dice:** `{random.randint(1, 6)}`")
+            await _smart_reply(event, f"🎲 Dice: {random.randint(1, 6)}")
         else:
             topic = event.raw_text.split(maxsplit=1)[1] if len(event.raw_text.split(maxsplit=1)) > 1 else "Yeh"
-            await event.edit(f"⭐ **Rating for {topic}:** `{val}/100`")
+            await _smart_reply(event, f"⭐ Rating for {topic}: {val}/100")
 
     def _safe_calc(expr):
         cleaned = re.sub(r'[^0-9+\-*/().%\s]', '', expr)
@@ -2709,13 +2809,13 @@ async def start_userbot_session(session_string, owner_id):
     async def calc_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2:
-            await event.edit("ℹ️ **Istemaal:** `.calc 25 * 4 + 10`")
+            await _smart_reply(event, "ℹ️ Istemaal: .calc 25 * 4 + 10")
             return
         try:
             res = _safe_calc(parts[1])
-            await event.edit(f"🧮 **Result:** `{res}`")
+            await _smart_reply(event, f"🧮 Result: {res}")
         except Exception:
-            await event.edit("❌ **Galat math expression.**")
+            await _smart_reply(event, "❌ Galat math expression.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.(mock|mock2|reverse|clap|vapor|trim|caps|lower|title)\b', outgoing=True))
     async def text_transform_cmd(event):
@@ -2726,7 +2826,7 @@ async def start_userbot_session(session_string, owner_id):
             rep = await event.get_reply_message()
             src = (rep.raw_text or "") if rep else ""
         if not src:
-            await event.edit(f"ℹ️ **Istemaal:** `.{cmd} [text]`")
+            await _smart_reply(event, f"ℹ️ Istemaal: .{cmd} [text]")
             return
 
         if cmd in ("mock", "mock2"):
@@ -2745,54 +2845,54 @@ async def start_userbot_session(session_string, owner_id):
             out = src.lower()
         else:
             out = src.title()
-        await event.edit(out)
+        await _smart_reply(event, out)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(ship|slap|hug)$', outgoing=True))
     async def social_cmd(event):
         cmd = event.pattern_match.group(1)
         pct = random.randint(15, 100)
         if cmd == "ship":
-            await event.edit(f"💞 **Ship Compatibility:** `{pct}%`")
+            await _smart_reply(event, f"💞 Ship Compatibility: {pct}%")
         elif cmd == "slap":
-            await event.edit("👋💥 **Slapped!**")
+            await _smart_reply(event, "👋💥 Slapped!")
         else:
-            await event.edit("🤗 **Warm hug sent!**")
+            await _smart_reply(event, "🤗 Warm hug sent!")
 
     @ubot.on(events.NewMessage(pattern=r'^\.(8ball|fact|shayari|tts)\b', outgoing=True))
     async def info_fun_cmd(event):
         cmd = event.pattern_match.group(1)
         if cmd == "8ball":
             ans = random.choice(["Haan bilkul!", "Shayad.", "Abhi nahi.", "Pakka samjho."])
-            await event.edit(f"🎱 **8Ball:** {ans}")
+            await _smart_reply(event, f"🎱 8Ball: {ans}")
         elif cmd == "fact":
-            await event.edit("💡 **Fact:** Telegram MTProto fast encrypted messaging aur bots/userbots dono support karta hai.")
+            await _smart_reply(event, "💡 Fact: Telegram MTProto fast encrypted messaging aur bots/userbots dono support karta hai.")
         elif cmd == "shayari":
-            await event.edit("✨ **Shayari:**\n*Waqt aur samundar ki lehrein kisi ka intezar nahi kartin,* \n*Apni pehchan khud banani padti hai.*")
+            await _smart_reply(event, "✨ Shayari:\nWaqt aur samundar ki lehrein kisi ka intezar nahi kartin,\nApni pehchan khud banani padti hai.")
         else:
             parts = event.raw_text.split(maxsplit=1)
             txt = parts[1] if len(parts) > 1 else "Hello!"
-            await event.edit(f"🔊 **TTS Text:** `{txt}`")
+            await _smart_reply(event, f"🔊 TTS Text: {txt}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.steal$', outgoing=True))
     async def steal_media_cmd(event):
         if not event.is_reply:
-            await event.edit("ℹ️ **Kisi media/photo/video message par reply karke `.steal` likhein.**")
+            await _smart_reply(event, "ℹ️ Kisi media/photo/video message par reply karke .steal likhein.")
             return
         rep = await event.get_reply_message()
         if not rep or not rep.media:
-            await event.edit("❌ **Replied message mein koi media nahi hai.**")
+            await _smart_reply(event, "❌ Replied message mein koi media nahi hai.")
             return
         tmp_path = None
         try:
             dl = await ubot.download_media(rep.media)
             if not dl:
-                await event.edit("❌ **Media download nahi ho saka.**")
+                await _smart_reply(event, "❌ Media download nahi ho saka.")
                 return
             tmp_path = dl if isinstance(dl, str) else None
             await ubot.send_file("me", dl, caption=rep.raw_text or "Stolen media")
-            await event.edit("📥 **Media Saved Messages mein save ho gaya.**")
+            await _smart_reply(event, "📥 Media Saved Messages mein save ho gaya.")
         except Exception as e:
-            await event.edit(f"❌ **Steal fail:** `{e}`")
+            await _smart_reply(event, f"❌ Steal fail: {e}")
         finally:
             if tmp_path and os.path.exists(tmp_path) and tmp_path.startswith("/tmp"):
                 try:
@@ -2803,22 +2903,18 @@ async def start_userbot_session(session_string, owner_id):
     @ubot.on(events.NewMessage(pattern=r'^\.caption\b', outgoing=True))
     async def set_caption_cmd(event):
         if not event.is_reply:
-            await event.edit("ℹ️ **Media message par reply karke `.caption <text>` likhein.**")
+            await _smart_reply(event, "ℹ️ Media message par reply karke .caption <text> likhein.")
             return
         rep = await event.get_reply_message()
         if not rep or not rep.media:
-            await event.edit("❌ **Replied message mein koi media nahi hai.**")
+            await _smart_reply(event, "❌ Replied message mein koi media nahi hai.")
             return
         parts = event.raw_text.split(maxsplit=1)
         new_cap = parts[1].strip() if len(parts) > 1 and parts[1].strip() else ""
         try:
             await ubot.send_file(event.chat_id, rep.media, caption=new_cap)
-            try:
-                await event.delete()
-            except Exception:
-                pass
         except Exception as e:
-            await event.edit(f"❌ **Caption send fail:** `{e}`")
+            await _smart_reply(event, f"❌ Caption send fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.ghost\b', outgoing=True))
     async def ghost_msg_cmd(event):
@@ -2830,7 +2926,7 @@ async def start_userbot_session(session_string, owner_id):
             text = parts[2] if len(parts) > 2 else text
         elif len(parts) >= 2:
             text = " ".join(parts[1:])
-        msg = await event.edit(text)
+        msg = await ubot.send_message(event.chat_id, text)
         await asyncio.sleep(delay)
         try:
             await msg.delete()
@@ -2845,18 +2941,19 @@ async def start_userbot_session(session_string, owner_id):
         eid = getattr(ent, "id", "N/A")
         uname = f"@{ent.username}" if getattr(ent, "username", None) else "None"
         title = getattr(ent, "title", None) or getattr(ent, "first_name", "Unknown")
-        await event.edit(
-            f"🪪 **TG Info**\n"
-            f"• **Name/Title:** `{title}`\n"
-            f"• **ID:** `{eid}`\n"
-            f"• **Username:** `{uname}`"
+        await _smart_reply(
+            event,
+            f"🪪 TG Info\n"
+            f"• Name/Title: {title}\n"
+            f"• ID: {eid}\n"
+            f"• Username: {uname}"
         )
 
     @ubot.on(events.NewMessage(pattern=r'^\.bio\b', outgoing=True))
     async def set_bio_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2:
-            await event.edit("ℹ️ **Istemaal:** `.bio <apna bio>`")
+            await _smart_reply(event, "ℹ️ Istemaal: .bio <apna bio>")
             return
         bio_txt = parts[1].strip()[:70]
         try:
@@ -2866,15 +2963,15 @@ async def start_userbot_session(session_string, owner_id):
                 last_name=getattr(me, "last_name", "") or "",
                 about=bio_txt
             ))
-            await event.edit(f"📝 **Bio update ho gayi:** `{bio_txt}`")
+            await _smart_reply(event, f"📝 Bio update ho gayi: {bio_txt}")
         except Exception as e:
-            await event.edit(f"❌ **Bio fail:** `{e}`")
+            await _smart_reply(event, f"❌ Bio fail: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.name\b', outgoing=True))
     async def set_name_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
-            await event.edit("ℹ️ **Istemaal:** `.name FirstName | LastName`")
+            await _smart_reply(event, "ℹ️ Istemaal: .name FirstName | LastName")
             return
         raw = parts[1].strip()
         if "|" in raw:
@@ -2885,37 +2982,38 @@ async def start_userbot_session(session_string, owner_id):
             full_me = await ubot(GetFullUserRequest((await ubot.get_me()).id))
             cur_about = (getattr(getattr(full_me, "full_user", None), "about", "") or "")[:70]
             await ubot(UpdateProfileRequest(first_name=f_name, last_name=l_name, about=cur_about))
-            await event.edit(f"✍️ **Naam badal gaya:** `{f_name} {l_name}`".strip())
+            await _smart_reply(event, f"✍️ Naam badal gaya: {f_name} {l_name}".strip())
         except Exception as e:
-            await event.edit(f"❌ **Name fail:** `{e}`")
+            await _smart_reply(event, f"❌ Name fail: {e}")
 
     # 13. PING, PING2, UPTIME, ALIVE, ID, INFO, WHOIS, CHATINFO, STATS, TIME, DATE, AFK, TIMEBIO, SAVE
     @ubot.on(events.NewMessage(pattern=r'^\.ping$', outgoing=True))
     async def ping_cmd(event):
         t0 = time.time()
-        msg = await event.edit("🏓 **Pinging...**")
+        await ubot.get_me()
         ms = int((time.time() - t0) * 1000)
-        await msg.edit(f"🏓 **Pong!** `{ms}ms` | **Uptime:** `{format_uptime()}`")
+        await _smart_reply(event, f"🏓 Pong! {ms}ms | Uptime: {format_uptime()}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.ping2$', outgoing=True))
     async def ping2_cmd(event):
         t0 = time.time()
-        msg = await event.edit("⚡ **Checking speed...**")
+        await ubot.get_me()
         ms = int((time.time() - t0) * 1000)
-        await msg.edit(f"⚡ **Speed:** `{ms}ms` • **Uptime:** `{format_uptime()}`")
+        await _smart_reply(event, f"⚡ Speed: {ms}ms • Uptime: {format_uptime()}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.uptime$', outgoing=True))
     async def uptime_cmd(event):
-        await event.edit(f"⏱️ **Uptime:** `{format_uptime()}`")
+        await _smart_reply(event, f"⏱️ Uptime: {format_uptime()}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.(alive|alive2)$', outgoing=True))
     async def alive_cmd(event):
         me = await ubot.get_me()
-        await event.edit(
-            f"⚡ **{BOT_BRAND} IS ALIVE!**\n"
-            f"• **User:** `{getattr(me, 'first_name', 'User')}` (`{me.id}`)\n"
-            f"• **Owner:** `{OWNER_NAME}`\n"
-            f"• **Uptime:** `{format_uptime()}`"
+        await _smart_reply(
+            event,
+            f"⚡ {BOT_BRAND} IS ALIVE!\n"
+            f"• User: {getattr(me, 'first_name', 'User')} ({me.id})\n"
+            f"• Owner: {OWNER_NAME}\n"
+            f"• Uptime: {format_uptime()}"
         )
 
     @ubot.on(events.NewMessage(pattern=r'^\.(id|id2)$', outgoing=True))
@@ -2924,7 +3022,7 @@ async def start_userbot_session(session_string, owner_id):
         if event.is_reply:
             rep = await event.get_reply_message()
             target_id = rep.sender_id or event.chat_id
-        await event.edit(f"🆔 **ID:** `{target_id}` | **Chat ID:** `{event.chat_id}`")
+        await _smart_reply(event, f"🆔 ID: {target_id} | Chat ID: {event.chat_id}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.(info|info2|whois|whois2)$', outgoing=True))
     async def whois_cmd(event):
@@ -2933,50 +3031,53 @@ async def start_userbot_session(session_string, owner_id):
             ent = await ubot.get_me()
         await record_user_identity(ent)
         uname_str = f"@{ent.username}" if getattr(ent, "username", None) else "None"
-        await event.edit(
-            f"👤 **User Info**\n"
-            f"• **First Name:** `{getattr(ent, 'first_name', 'N/A')}`\n"
-            f"• **Last Name:** `{getattr(ent, 'last_name', '') or ''}`\n"
-            f"• **Username:** `{uname_str}`\n"
-            f"• **ID:** `{getattr(ent, 'id', 'N/A')}`"
+        await _smart_reply(
+            event,
+            f"👤 User Info\n"
+            f"• First Name: {getattr(ent, 'first_name', 'N/A')}\n"
+            f"• Last Name: {getattr(ent, 'last_name', '') or ''}\n"
+            f"• Username: {uname_str}\n"
+            f"• ID: {getattr(ent, 'id', 'N/A')}"
         )
 
     @ubot.on(events.NewMessage(pattern=r'^\.(chatinfo|chatinfo2)$', outgoing=True))
     async def chatinfo_cmd(event):
         ent = await ubot.get_entity(event.chat_id)
-        await event.edit(
-            f"💬 **Chat Info**\n"
-            f"• **Title:** `{getattr(ent, 'title', getattr(ent, 'first_name', 'Chat'))}`\n"
-            f"• **ID:** `{event.chat_id}`"
+        await _smart_reply(
+            event,
+            f"💬 Chat Info\n"
+            f"• Title: {getattr(ent, 'title', getattr(ent, 'first_name', 'Chat'))}\n"
+            f"• ID: {event.chat_id}"
         )
 
     @ubot.on(events.NewMessage(pattern=r'^\.(stats|stats2)$', outgoing=True))
     async def stats_cmd(event):
-        await event.edit(
-            f"📊 **Stats**\n"
-            f"• **Hosted Sessions:** `{len(user_sessions)}`\n"
-            f"• **Active Raids:** `{len(active_raids)}`\n"
-            f"• **RRAID Targets:** `{len(rraid_targets)}`\n"
-            f"• **Echo Targets:** `{len(echo_targets)}`\n"
-            f"• **Sudo Users:** `{len(sudo_users)}`\n"
-            f"• **Tracked Users:** `{len(user_history_store)}`\n"
-            f"• **Uptime:** `{format_uptime()}`"
+        await _smart_reply(
+            event,
+            f"📊 Stats\n"
+            f"• Hosted Sessions: {len(user_sessions)}\n"
+            f"• Active Raids: {len(active_raids)}\n"
+            f"• RRAID Targets: {len(rraid_targets)}\n"
+            f"• Echo Targets: {len(echo_targets)}\n"
+            f"• Sudo Users: {len(sudo_users)}\n"
+            f"• Tracked Users: {len(user_history_store)}\n"
+            f"• Uptime: {format_uptime()}"
         )
 
     @ubot.on(events.NewMessage(pattern=r'^\.time$', outgoing=True))
     async def time_cmd(event):
-        await event.edit(f"🕒 **Time:** `{datetime.now().strftime('%I:%M:%S %p')}`")
+        await _smart_reply(event, f"🕒 Time: {datetime.now().strftime('%I:%M:%S %p')}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.date$', outgoing=True))
     async def date_cmd(event):
-        await event.edit(f"📅 **Date:** `{datetime.now().strftime('%d %B %Y (%A)')}`")
+        await _smart_reply(event, f"📅 Date: {datetime.now().strftime('%d %B %Y (%A)')}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.afk\b', outgoing=True))
     async def afk_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         reason = parts[1].strip() if len(parts) > 1 and parts[1].strip() else "Busy"
         afk_status[owner_id] = reason
-        await event.edit(f"💤 **AFK ON:** `{reason}`")
+        await _smart_reply(event, f"💤 AFK ON: {reason}")
 
     async def _timebio_loop():
         try:
@@ -3004,32 +3105,53 @@ async def start_userbot_session(session_string, owner_id):
             existing.cancel()
         if mode == "on":
             timebio_tasks[owner_id] = asyncio.create_task(_timebio_loop())
-            await event.edit("🕒 **Live Time Bio `ON`.**")
+            await _smart_reply(event, "🕒 Live Time Bio ON.")
         else:
-            await event.edit("🛑 **Live Time Bio `OFF`.**")
+            await _smart_reply(event, "🛑 Live Time Bio OFF.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.(save|save2)$', outgoing=True))
     async def save_msg_cmd(event):
         if not event.is_reply:
-            await event.edit("ℹ️ **Kisi message par reply karke `.save` likhein.**")
+            await _smart_reply(event, "ℹ️ Kisi message par reply karke .save likhein.")
             return
         rep = await event.get_reply_message()
         try:
             await ubot.forward_messages("me", rep)
-            await event.edit("💾 **Saved Messages mein forward kar diya gaya.**")
+            await _smart_reply(event, "💾 Saved Messages mein forward kar diya gaya.")
         except Exception as e:
-            await event.edit(f"❌ **Save fail:** `{e}`")
+            await _smart_reply(event, f"❌ Save fail: {e}")
+
+    # KEEP-ALIVE WATCHDOG (SESSION BEECH MEIN BAND HONE SE ROKNE KE LIYE)
+    async def _keepalive_watchdog():
+        try:
+            while True:
+                await asyncio.sleep(45)
+                if not ubot.is_connected():
+                    try:
+                        await ubot.connect()
+                    except Exception:
+                        pass
+                try:
+                    await ubot.get_me()
+                except Exception:
+                    break
+        except asyncio.CancelledError:
+            pass
 
     await ubot.start()
     print(f"[Userbot Started] owner_id={owner_id}", flush=True)
-    await ubot.run_until_disconnected()
+    wd_task = asyncio.create_task(_keepalive_watchdog())
+    try:
+        await ubot.run_until_disconnected()
+    finally:
+        wd_task.cancel()
 
 
 async def main():
     for uid_str, s_str in list(user_sessions.items()):
         try:
             uid_int = int(uid_str)
-            asyncio.create_task(start_userbot_session(s_str, uid_int))
+            launch_userbot_supervisor(s_str, uid_int)
         except Exception as e:
             print(f"Failed to resume session {uid_str}: {e}", flush=True)
 
