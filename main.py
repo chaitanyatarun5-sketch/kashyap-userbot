@@ -51,6 +51,13 @@ except ImportError:
         gTTS = None
         HAS_GTTS = False
 
+try:
+    from pydub import AudioSegment
+    HAS_PYDUB = True
+except ImportError:
+    AudioSegment = None
+    HAS_PYDUB = False
+
 from telethon import TelegramClient, events, Button
 from telethon.sessions import StringSession
 from telethon.errors import SessionPasswordNeededError, FloodWaitError, UserNotParticipantError
@@ -137,15 +144,20 @@ HELP_CATEGORIES = {
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "• `.oneraid [count]` — One-word / tukda raid\n"
         "• `.onetagall [text]` — Members ko one-by-one tag\n"
+        "• `.onetagallgm [text]` • `.onetagallgn [text]` • `.onetag [text]`\n"
+        "• `.emojitag [text]` • `.randomtag [text]` • `.vctag [text]`\n"
+        "• `.gntag [text]` • `.gmtag [text]` • `.shtag [text]`\n"
         "• `.tagall [text]` • `.admins` • `.bots` • `.pingall`\n"
         "• `.stop` • `.stopall` • `.wipe` • `.restart`"
     ),
     "hack": (
         "💀 **HACK & ANIMATION**\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "• `.animation` — Full animation menu\n"
         "• `.netghost` • `.rootkit` • `.cryptohack` • `.zeroday` *(50s)*\n"
         "• `.hack` • `.matrix` • `.scan` • `.loading` • `.boom` • `.fbi` • `.fuck`\n"
         "• `.dino` • `.santet` • `.gabut` • `.brain` • `.tembak` • `.helikopter` • `.pat` • `.kiss`\n"
+        "• `.kontol` • `.penis` • `.bundir` • `.y` • `.awk` • `.nah` • `.ajg` • `.babi`\n"
         "• `.bruteforce [1-50]` • `.packetflood [1-50]` • `.sysbreach [1-50]`\n"
         "• `.pulse [1-50]` • `.countanim [1-50]` • `.glitch [1-50]` • `.type [text]`"
     ),
@@ -185,7 +197,8 @@ HELP_CATEGORIES = {
         "• `.roast` • `.iq` • `.love` • `.toss` • `.dice` • `.coin` • `.rate [topic]`\n"
         "• `.calc [expr]` • `.calc2 [expr]` • `.mock [text]` • `.mock2 [text]`\n"
         "• `.reverse` • `.clap` • `.vapor` • `.trim` • `.caps` • `.lower` • `.title`\n"
-        "• `.ship` • `.slap` • `.hug` • `.8ball` • `.fact` • `.shayari` • `.tts`"
+        "• `.ship` • `.slap` • `.hug` • `.8ball` • `.fact` • `.shayari`\n"
+        "• `.tts [style] <text>` *(boy/bot/villen/demon/olddadaji/raidtts/syritts/cute/girl/robot/ghost)*"
     ),
 }
 
@@ -317,27 +330,137 @@ TCS_CHUD_RAIDS = [
     "#tcs YE BAAP TERI BHEN KI GAND KA SHER 🔥💣",
 ]
 
-# .tmkcchud RAID LINES (APNI CUSTOM LINES YAHAN YA tmkc_lines.txt MEIN ADD KAREIN)
+# .tmkcchud RAID LINES (ALL 10 SCREENSHOTS LINES INTEGRATED + tmkc_lines.txt SUPPORT)
 TMKC_CHUD_RAIDS = [
-    "⚡ KASHYAP PRIME RAID LINE #1 — AUKAT ME REH 🔥💀",
-    "⚡ KASHYAP PRIME RAID LINE #2 — SEEDHA JAWAB MILEGA 💣😈",
-    "⚡ KASHYAP PRIME RAID LINE #3 — KHEL KHATAM KAR DENGE ⚡🤡",
-]
+    "⚡  — AUKAT ME REH 🔥💀",
+    "⚡  — SEEDHA JAWAB MILEGA 💣😈",
+    "⚡  — KHEL KHATAM KAR DENGE ⚡🤡",
+    "AAAJA TERI DIDI KA R4NDD1 2ONARONNA KHATM KAAR DO",
+    "SUN TAARI MUMMY K4 BHO5SAADDA NILAM HUA KI NHI YAR",
+    "TTE2A MAAJDUR TATTE 8HAG G4YEEEE KYA9",
+    "ACCCHA TERI RA2DI DIDII K4 8HOSDA KA2 DIYA1",
+    "4AAJ 7O TTERI RAANDI DIDI KI 8HOSDI BACHA KAR DIKHAO MAD2ACHOD BHAGGEGA5",
+    "JALDI 1IKH T3RI BAHAN K1 CHUTT BHAG 9AYE KYA TE2E MAJDU2R6",
+    "IDDHAARR JINNDA HO 7ERI DIDI CCHODDUNGGA VARNA4",
+    "LAWWWDE CHALLL TERI B4HAN KI CHUT MMADRACHOD1",
+    "T4RI 2ANDDI MUMMY KA BH05ADA BACHAN2E KKA TRY KR",
+    "7ERRE MMAJDU2ON KKO GUU14M MADRA4CHOD MAR 9AYE KY4 VAH18",
+    "KYA TERI RAND1 B4HAN KA BHOSDA BHI BACHA LUNGA MAINN TOO 80L MERE KO99",
+    "ACCCHA MAAIN TO TTTERI AMMA JANKI CHAUDHARI B4JA DUUNGA",
+    "MAINN TO TERI BHII MAA CHOD DUNGA RANDD1 KE BACCHHE DEFAULT73R KI TATTII7",
+    "DE TAB LODA ANDAR FAS JAYE BKL TERE JHAAT PE WAXING KARUNGA ME",
+    "DHEK LIO FIR JAB TU CHILLAYEGA NA TAB TERE MUH ME MAI GAI KA GOBAR DALUNGA SALE TERE GAND KE",
+    "BALO PE TEL LAGA KE JALA DU ME TEKO ANACONDA LEKE GAND ME",
+    "DALU THO MUH SE NIKLE MAA KE LODE HAMESHA CHUTIYO JAISA BARTAV KARTHA HE TU MAA KE DAI CHAWAL",
+    "DRUGS TERE GAND ME DALUNGA THI TATTI NAHI NIKLE MAA DARCHOD KABHI TEKO",
+    "MARNE KA MOUKA MIL GAYA NA THO BAS I'LL DO MY BEST TO GET THAT TATTI OUTOF YOU AUR TERE",
+    "CHUT MAI SE LODA LASUN MADRCHOD TERI MAA KI CHUT GASTI AMA KA CHUTIA BACHA TERI MAA KO CHOD",
+    "CHOD PAGAL KAR DUNGA MAA LODY KISI SASTIII TERI SEXY BHEN KI CHUT",
+    "ME ME LODA DAAL KAR RAAT BHAR JOR JOR SE CHODUNGA TERI BHEN KI TIGHT CHUT KO LAOAK LAPAK KAR",
+    "SPEED SE CHOD DU TERI BHN KI CHUT CJOD CHOD KE GULABI SE",
+    "PAAL KAR DUNGA TERA BAAP ABHI MERE LODE KO CHAAT CHAAT KAR KHUS HOTA HAI TERI BHEN KI GAND",
+    "ME KUTUB MINAAR TERI BHEN HIJDI WHAT AE RANIDI FAMILY SEXY BHEN KI",
+    "THAPPAD MARE SAB LOG AUR BLADE SE LIKHE WANT ANAL MADARCHOD BOSDIKE MACCHARKI",
+    "TATTE KE BAAL CHUTIYE MAA KE CHUT PE GHODE KA LUND TERE GAND",
+    "ME JALTHA HU KOILA DALE BHEN KE LODE MAA KI CHUT MAI TALWAR DUNGA BC CHUT FAT JAEGI AUR",
+    "USME SE ITNA KHOON NIKLEGA MZA AJAEGA DEKHNE KA SALE MAA KE BHOSDE",
+    "SE BAHR AJA FIR BAAP SE ZUBAN DA TERI MAA KI CHUT CHOD CHOD KE BHOSDABNADU MADARCHOD AUR USKE UPAR",
+    "CENENT LAGADU KI TERE JESA GANDU INSAAN KABHI BAHR NA SKE ESI GANDI",
+    "JAISE CHUTIO KO IS DUNIYA ME JAGAHA BHI NAHI MAA KE LODE BANDARCHOD",
+    "TERE GAND ME CHITIYA KATE WO BHI BULLET ANTS MAADARCHOD SAMJ NAHI AARAHA TERE BAAP NE TEKO KYA KHAKE",
+    "PAIDA KIYA THA KESA CHUTIYA HE TU",
+    "JAYE FIR TERE ANDO ME SE LIZARD KE BACCHE NIKLE TEKO KIDNAP KARE",
+    "AUR CHILDPORN BANAYE MAA KE CHUTTAD KE LODE TERE SAAT JOHNNY SINS RAPE KARE AUR JAB WO TEKO ANAL",
+    "HATHI KA LUND DALKE ASA CHODUNGA NA BACHA HOJAYEGA JOHNY SINS KE LUND SE CHUDWAUNGU BHOSDIKE MADAR CHOD BHOSDKE",
+    "ESA LAGTA APNE HII TAAAATE KAAT KE CHIPKA DIYA APNI SHAKAL DEKH LODEE",
+    "JESE SHAKAL AUR GAND ME AAKAL TERI MAA KI CHUT BHDVE FREE MEIN LUND DUNGA BHENKE LODE RANDEEE KE CHODE",
+    "TRIE MAA KE GAND ME KUTTE LA LAND BSSDK BEHNCOD MC LAVDE MU",
+    "ME LE LUND MUJHE CHODNA MAT SIKHA TERI MA KI CHUT MEIN LUND AUR FIR TU PEDA HO GAYA",
+    "PAR LAGA KAR UNKI FRENCH BEARD BANA DOONGA PHATELE NIRODH KE NATIJE TERI",
+    "MAA KI CHOOT GAND KAY TATTO TERI MAA KA BHOSDA KARKE USKI GAAND MAI PING PONG KAR DUNGA TERI MA",
+    "KA BHOSDA SALE MADERCHOD KI AULAD GAND KII DHAAR BHOSDIKE FATEE HUE CONDOM",
+    "KI NAAJAIS PAIDAISH MADARCHOD CHUTMARKE TERI TATTI JESI SHAKL PE PAD DUNGA BHEN LODE CHUTIYE MAA LODE TERE JESE",
+    "RANDI BACCHO KO BACHPAN MAI MAAR DENA CHIYE TERA BAAP JOHNY SINS CIRCUS",
+    "KAY BHOSDE JOKER KI CHIDAAS 14 LUND KI DHAAR TERI MUMMY KI CHUT",
+    "JESE LOOG APNI MUMMY KA RANDI NAACH DEKHNE JAATE HOI JITNO KA TUNNE SCAM KIA NA SBB TERI MAA BHOSDE",
+    "MAI MOMOS DAAL KE TERE BAAP KO VO SPICY BHOSDA KHILA DENGEY EK",
+    "BAAR TU MILL GYA NA TERE SCAM KAY PAISO SE TERI GAAND MAI UNGLI DE DUNGA OR TERI MUMMY",
+    "SE APNA LUND CHUSA KAR CHOD DUNGA USKO BETICHOD LE 100 RS LELE",
+    "MUJHSE OR APNI MUMMY KI CHOOT DIKHA DE TUJHE BHAUT SOCK HAI LOGO KAY RUPYE SCAM KARNE KA RANDI KAY",
+    "SCAMMER BHENCHOD SALE TUM SCAMMER LOOG HAR JAGAH APNI MAA KYO CHUDAANE AA",
+][cite: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 TMKC_FILE = "tmkc_lines.txt"
 
 
 def load_tmkc_lines():
+    lines_out = list(TMKC_CHUD_RAIDS)
     if os.path.exists(TMKC_FILE):
         try:
             with open(TMKC_FILE, "r", encoding="utf-8") as f:
-                lines = [ln.strip() for ln in f.read().splitlines() if ln.strip()]
-                if lines:
-                    return lines
+                extra_lines = [ln.strip() for ln in f.read().splitlines() if ln.strip()]
+                for ln in extra_lines:
+                    if ln not in lines_out:
+                        lines_out.append(ln)
         except Exception:
             pass
-    return TMKC_CHUD_RAIDS
+    return lines_out
 
+
+# 15-15 UNIQUE LINES FOR GOOD MORNING, GOOD NIGHT & SHAYARI
+GM_LINES_15 = [
+    "☀️ **Good Morning!** Nayi subah, nayi umeed aur poori energy ke saath din ki shuruat karo.",
+    "🌅 **Subah Bakhair!** Suraj ki pehli kiran aapke din ko khushiyon aur kaamyabi se bhar de.",
+    "☕ **Good Morning!** Ek garam chai aur ek pyari muskaan ke saath aaj ka din best banayein.",
+    "🌼 **Suprabhat!** Har nayi subah ek naya mauka hoti hai khud ko behtar banane ka.",
+    "🌤️ **Good Morning!** Thandi hawa aur meethi dhoop ke saath aapka aaj ka din shandaar rahe.",
+    "✨ **Subah Ki Namaste!** Aapki har mehnat aaj rang laye aur chehre par muskaan bani rahe.",
+    "🌻 **Good Morning!** Positive soch aur shant mann ke saath aage badhte raho.",
+    "🌄 **Good Morning!** Kal jo beet gaya use seekh banao aur aaj ko dil se jiyo.",
+    "💫 **Suprabhat!** Aaj ka din aapke liye achhi khabrein aur nayi khushiyan le kar aaye.",
+    "🍃 **Good Morning!** Khud par bharosa rakho, aaj ka din aapka hai.",
+    "🌞 **Subah Bakhair!** Har subah ek naya paigam laati hai — muskurao aur shuru ho jao.",
+    "🕊️ **Good Morning!** Shanti, pyaar aur sakaratmak urja se bhara din ho aapka.",
+    "🌺 **Suprabhat!** Chhote-chhote khwabon ko poora karne ka ek aur khoobsurat din.",
+    "⚡ **Good Morning!** Utho, aage badho aur aaj kuch aisa karo jis par aapko fakhr ho.",
+    "🌷 **Good Morning!** Aapka har pal khushnuma aur har kadam safalta ki taraf ho.",
+]
+
+GN_LINES_15 = [
+    "🌙 **Good Night!** Din bhar ki bhaag-daud ke baad ab sukoon aur aaram ka waqt hai.",
+    "✨ **Shubh Ratri!** Sitaron ki chhaon mein meethi neend aur pyare khwab aapke saath hon.",
+    "🌌 **Good Night!** Aaj ki sabhi thakan bhool kar ek shant aur gehri neend lo.",
+    "🕯️ **Good Night!** Kal phir ek nayi subah aur naye sapno ke saath milte hain.",
+    "🌠 **Shubh Ratri!** Raat ki khamoshi aapke mann ko shanti aur dil ko aaram de.",
+    "💤 **Good Night!** Phone rakho, aankhein band karo aur ek behtareen neend ka swagat karo.",
+    "🌕 **Good Night!** Chaand ki roshni jaisi thandak aur sukoon aapki raat mein bana rahe.",
+    "🖤 **Good Night!** Kal ke liye khud ko tayaar karo, aaj ka safar yahin thamta hai.",
+    "🌙 **Shubh Ratri!** Khush raho, surakshit raho aur meethi neend mein kho jao.",
+    "✨ **Good Night!** Har chinta ko aaj raat yahin chhod do aur aaram se so jao.",
+    "🌌 **Good Night!** Ek achhi neend hi kal ki behtareen shuruat ki kunji hai.",
+    "🕊️ **Shubh Ratri!** Dil mein sukoon aur honthon par halki muskaan ke saath so jao.",
+    "🌟 **Good Night!** Sapne wahi dekho jo aage badhne ki himmat dein — good night!",
+    "🌙 **Good Night!** Aaj ka din achha raha ya bura, ab aaram ka waqt hai.",
+    "💤 **Good Night!** Kal phir milenge nayi ummeedon aur nayi baaton ke saath.",
+]
+
+SHAYARI_LINES_15 = [
+    "✨ **Shayari:**\n*Waqt aur samundar ki lehrein kisi ka intezar nahi kartin,*\n*Apni pehchan khud banani padti hai.*",
+    "🖤 **Shayari:**\n*Khamoshiyan bhi bahut kuch keh jaati hain,*\n*Har baat lafzon mein bayan ho yeh zaroori toh nahi.*",
+    "🌙 **Shayari:**\n*Jo toote nahi halaton ke aage,*\n*Wahi log aakhir mein apna muqaam paate hain.*",
+    "🔥 **Shayari:**\n*Aandhiyon se dar kar kashti kinare nahi lagti,*\n*Hausla ho toh har manzil aasaan lagti hai.*",
+    "💫 **Shayari:**\n*Kuch rishte bina naam ke bhi gehre hote hain,*\n*Jo door reh kar bhi dil ke kareeb hote hain.*",
+    "🌧️ **Shayari:**\n*Baarish ki boondon mein bhi ek ajeeb sa raaz hai,*\n*Har girne wali boond mein naya aagaaz hai.*",
+    "🕊️ **Shayari:**\n*Apni khushiyon ka zimma khud uthana seekho,*\n*Log toh sirf saath chalte hain, manzil nahi bante.*",
+    "⚡ **Shayari:**\n*Shuruat mein thodi mushkil zaroor aati hai,*\n*Par sabr rakhne walon ko manzil zaroor mil jaati hai.*",
+    "🌹 **Shayari:**\n*Lafz chhote sahi par asar gehra rakhte hain,*\n*Hum apni baaton mein apna aks rakhte hain.*",
+    "🌌 **Shayari:**\n*Raat bhar jagne se taqdeer nahi badalti,*\n*Mehnat aur yaqeen se hi lakeerein badalti hain.*",
+    "✨ **Shayari:**\n*Jo khud par bharosa rakhna seekh leta hai,*\n*Woh bheed mein bhi alag pehchan bana leta hai.*",
+    "🍂 **Shayari:**\n*Waqt badalta hai toh apnon ke rang bhi dikhte hain,*\n*Sachhe saathi wahi hain jo har mod par tikte hain.*",
+    "🎯 **Shayari:**\n*Bheed ka hissa banne se behtar hai,*\n*Apni alag raah par tanha chalna seekho.*",
+    "💛 **Shayari:**\n*Muskurahat ke peeche bhi kai kahaniyan hoti hain,*\n*Har hansta chehra khush ho yeh zaroori nahi.*",
+    "🌠 **Shayari:**\n*Sapne wo nahi jo neend mein aate hain,*\n*Sapne wo hain jo humein sone nahi dete.*",
+]
 
 # ONE-WORD & TUKDA HEAVY GAALI DATABASE (.oneraid ke liye tukda lines)
 TUKDA_RAIDS = [
@@ -712,6 +835,51 @@ def format_faraid(text):
     return "".join(res)
 
 
+# TTS STYLE PRESETS
+TTS_VOICE_STYLES = {
+    "boy": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -1.5, "speed": 1.02},
+    "bot": {"lang": "en", "tld": "com", "slow": False, "pitch_semitones": -2.5, "speed": 1.05},
+    "villen": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -4.0, "speed": 0.94},
+    "villain": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -4.0, "speed": 0.94},
+    "demon": {"lang": "en", "tld": "com", "slow": True, "pitch_semitones": -5.5, "speed": 0.86},
+    "olddadaji": {"lang": "hi", "tld": "co.in", "slow": True, "pitch_semitones": -3.0, "speed": 0.85},
+    "raidtts": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": 1.5, "speed": 1.18},
+    "syritts": {"lang": "en", "tld": "co.uk", "slow": False, "pitch_semitones": 2.0, "speed": 1.03},
+    "cute": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": 3.5, "speed": 1.08},
+    "girl": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": 3.0, "speed": 1.04},
+    "robot": {"lang": "en", "tld": "com", "slow": False, "pitch_semitones": -3.5, "speed": 1.12},
+    "ghost": {"lang": "en", "tld": "co.uk", "slow": True, "pitch_semitones": -6.0, "speed": 0.82},
+}
+
+
+def _apply_tts_voice_style(mp3_path: str, style_key: str | None) -> str:
+    if not style_key or not HAS_PYDUB or AudioSegment is None:
+        return mp3_path
+    cfg = TTS_VOICE_STYLES.get(style_key.lower())
+    if not cfg:
+        return mp3_path
+    try:
+        seg = AudioSegment.from_file(mp3_path)
+        octaves = cfg.get("pitch_semitones", 0.0) / 12.0
+        speed = cfg.get("speed", 1.0)
+        new_rate = int(seg.frame_rate * (2.0 ** octaves))
+        shifted = seg._spawn(seg.raw_data, overrides={"frame_rate": new_rate}).set_frame_rate(seg.frame_rate)
+        if abs(speed - 1.0) > 0.02:
+            rate2 = int(shifted.frame_rate * speed)
+            shifted = shifted._spawn(shifted.raw_data, overrides={"frame_rate": rate2}).set_frame_rate(shifted.frame_rate)
+        out_f = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
+        out_f.close()
+        shifted.export(out_f.name, format="mp3")
+        try:
+            if os.path.exists(mp3_path):
+                os.remove(mp3_path)
+        except Exception:
+            pass
+        return out_f.name
+    except Exception:
+        return mp3_path
+
+
 # IN-MEMORY STATES
 user_sessions = load_saved_sessions()
 active_logins = set()
@@ -917,7 +1085,6 @@ async def hosted_users_cmd(event):
 async def getsession_cmd(event):
     if event.sender_id != OWNER_ID:
         return
-
     uid = event.pattern_match.group(1)
     if not uid:
         await event.respond("ℹ️ **Istemaal:** `/getsession <user_id>` (pehle `/users` se ID dekhein).")
@@ -2054,7 +2221,7 @@ async def start_userbot_session(session_string, owner_id):
         finally:
             active_raids.discard(r_key)
 
-    async def _onetagall_worker(r_key, target_chat, custom_text, delay=1.2):
+    async def _onetagall_worker(r_key, target_chat, custom_text, mode="onetagall", delay=1.2):
         try:
             async for user in ubot.iter_participants(target_chat, limit=300):
                 if r_key not in active_raids:
@@ -2065,7 +2232,24 @@ async def start_userbot_session(session_string, owner_id):
                     continue
                 name = (getattr(user, "first_name", None) or getattr(user, "username", None) or "User").strip()
                 mention = f"[{name}](tg://user?id={user.id})"
-                payload = f"{custom_text} {mention}".strip() if custom_text else mention
+                base_line = custom_text
+                if mode == "onetagallgm":
+                    base_line = custom_text or random.choice(GM_LINES_15)
+                elif mode == "onetagallgn":
+                    base_line = custom_text or random.choice(GN_LINES_15)
+                elif mode == "gmtag":
+                    base_line = random.choice(GM_LINES_15) + (f" {custom_text}" if custom_text else "")
+                elif mode == "gntag":
+                    base_line = random.choice(GN_LINES_15) + (f" {custom_text}" if custom_text else "")
+                elif mode == "shtag":
+                    base_line = random.choice(SHAYARI_LINES_15) + (f" {custom_text}" if custom_text else "")
+                elif mode == "emojitag":
+                    base_line = f"{random.choice(EMJRAID_EMOJIS)} {custom_text}".strip()
+                elif mode == "randomtag":
+                    base_line = f"{random.choice(RAID_EMOJIS)} {custom_text}".strip()
+                elif mode == "vctag":
+                    base_line = f"🎙️ {custom_text or 'VC Join Karo!'}"
+                payload = f"{base_line} {mention}".strip() if base_line else mention
                 try:
                     await ubot.send_message(target_chat, payload)
                 except FloodWaitError as f:
@@ -2081,23 +2265,24 @@ async def start_userbot_session(session_string, owner_id):
             active_raids.discard(r_key)
             active_raid_tasks.pop(r_key, None)
 
-    @ubot.on(events.NewMessage(pattern=r'^\.onetagall(?:\s+([\s\S]+))?$', outgoing=True))
-    async def onetagall_cmd(event):
+    @ubot.on(events.NewMessage(pattern=r'^\.(onetagall|onetagallgm|onetagallgn|onetag|emojitag|randomtag|vctag|gntag|gmtag|shtag)(?:\s+([\s\S]+))?$', outgoing=True))
+    async def onetagall_suite_cmd(event):
         if event.is_private:
-            await _smart_reply(event, "ℹ️ .onetagall group/channel chat mein chalayein.")
+            await _smart_reply(event, "ℹ️ Tagall commands group/channel chat mein chalayein.")
             return
-        custom_text = (event.pattern_match.group(1) or "").strip()
+        mode = event.pattern_match.group(1)
+        custom_text = (event.pattern_match.group(2) or "").strip()
         if not custom_text and event.is_reply:
             rep = await event.get_reply_message()
             custom_text = (rep.raw_text or "").strip() if rep else ""
-        if not custom_text:
-            await _smart_reply(event, "ℹ️ Istemaal: .onetagall jo bolna hai wo likhein.")
+        if mode in ("onetagall", "onetag", "emojitag", "randomtag") and not custom_text:
+            await _smart_reply(event, f"ℹ️ Istemaal: .{mode} jo bolna hai wo likhein.")
             return
         r_key = _rkey(event.chat_id)
         if r_key in active_raid_tasks:
             active_raid_tasks[r_key].cancel()
         active_raids.add(r_key)
-        task = asyncio.create_task(_onetagall_worker(r_key, event.chat_id, custom_text, delay=1.2))
+        task = asyncio.create_task(_onetagall_worker(r_key, event.chat_id, custom_text, mode=mode, delay=1.2))
         active_raid_tasks[r_key] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.auto\b', outgoing=True))
@@ -2146,7 +2331,7 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 pass
 
-    # 9. HACK & ANIMATION (50s HACKS INCLUDED)
+    # 9. HACK & ANIMATION (50s HACKS + ANIMATION SUITE INCLUDED)
     async def _run_50s_hack(event, title, stages):
         msg = await ubot.send_message(event.chat_id, f"⚡ **{title} INITIATED (50s)...**")
         total = 50
@@ -2187,7 +2372,18 @@ async def start_userbot_session(session_string, owner_id):
         }
         await _run_50s_hack(event, cmd, pools[cmd])
 
-    @ubot.on(events.NewMessage(pattern=r'^\.(hack|matrix|scan|loading|boom|fbi|fuck|dino|santet|gabut|brain|tembak|helikopter|pat|kiss)$', outgoing=True))
+    @ubot.on(events.NewMessage(pattern=r'^\.animation$', outgoing=True))
+    async def animation_menu_cmd(event):
+        menu_txt = (
+            "🎬 **KASHYAP ANIMATION MENU**\n"
+            "• `.hack` • `.matrix` • `.scan` • `.loading` • `.boom` • `.fbi` • `.fuck`\n"
+            "• `.dino` • `.santet` • `.gabut` • `.brain` • `.tembak` • `.helikopter` • `.pat` • `.kiss`\n"
+            "• `.kontol` • `.penis` • `.bundir` • `.y` • `.awk` • `.nah` • `.ajg` • `.babi`\n"
+            "• `.bruteforce [1-50]` • `.packetflood [1-50]` • `.sysbreach [1-50]` • `.pulse [1-50]` • `.countanim [1-50]` • `.glitch [1-50]` • `.type [text]`"
+        )
+        await _chat_speak(event, menu_txt)
+
+    @ubot.on(events.NewMessage(pattern=r'^\.(hack|matrix|scan|loading|boom|fbi|fuck|dino|santet|gabut|brain|tembak|helikopter|pat|kiss|kontol|penis|bundir|y|awk|nah|ajg|babi)$', outgoing=True))
     async def quick_anim_handler(event):
         cmd = event.pattern_match.group(1)
         frames_map = {
@@ -2206,6 +2402,14 @@ async def start_userbot_session(session_string, owner_id):
             "helikopter": ["🚁 `ROTOR STARTING...`", "🚁💨 `TAKING OFF...`", "✅ `HELIKOPTER LANDED`"],
             "pat": ["🤗 `PAT PAT...`", "💛 `NICE JOB`", "✨ `PAT DONE`"],
             "kiss": ["😘 `MUAH...`", "💋 `KISS SENT`", "💖 `DONE`"],
+            "kontol": ["8=D", "8==D", "8===D", "8====D", "8=====D💦"],
+            "penis": ["(  )(  )", "( . )( . )", "( • )( • )", "( 🔥 )( 🔥 )"],
+            "bundir": ["🪢 `PREPARING...`", "😵 `SWINGING...`", "💀 `GAME OVER`"],
+            "y": ["🇾 `Y...`", "🇾🇪 `YES...`", "✅ `Y CONFIRMED`"],
+            "awk": ["😳 `AWKWARD...`", "🫠 `AWKWARD SILENCE...`", "😅 `CRINGE LEVEL MAX`"],
+            "nah": ["🙅 `NAH...`", "🚫 `NOPE...`", "❌ `NAH BRO`"],
+            "ajg": ["🐶 `GUK GUK...`", "🦴 `WOOF...`", "🐾 `AJG MODE`"],
+            "babi": ["🐷 `OINK OINK...`", "🐽 `SNORT...`", "🐖 `BABI MODE`"],
         }
         msg = await ubot.send_message(event.chat_id, frames_map[cmd][0])
         for fr in frames_map[cmd][1:]:
@@ -2911,12 +3115,23 @@ async def start_userbot_session(session_string, owner_id):
         elif cmd == "fact":
             await _chat_speak(event, "💡 **Fact:** Telegram MTProto fast encrypted messaging aur bots/userbots dono support karta hai.", reply_to_id=reply_to_id)
         elif cmd == "shayari":
-            await _chat_speak(event, "✨ **Shayari:**\n*Waqt aur samundar ki lehrein kisi ka intezar nahi kartin,*\n*Apni pehchan khud banani padti hai.*", reply_to_id=reply_to_id)
+            await _chat_speak(event, random.choice(SHAYARI_LINES_15), reply_to_id=reply_to_id)
         else:
             parts = event.raw_text.split(maxsplit=1)
-            txt = (parts[1].strip() if len(parts) > 1 and parts[1].strip() else rep_text)
+            raw_arg = parts[1].strip() if len(parts) > 1 and parts[1].strip() else ""
+            style_key = None
+            txt = rep_text
+            if raw_arg:
+                first_tok = raw_arg.split()[0].lower()
+                if first_tok in TTS_VOICE_STYLES:
+                    style_key = first_tok
+                    rest = raw_arg[len(raw_arg.split()[0]):].strip()
+                    txt = rest or rep_text
+                else:
+                    txt = raw_arg
+
             if not txt:
-                await _chat_speak(event, "ℹ️ **Istemaal:** `.tts <bolne wala text>`", reply_to_id=reply_to_id)
+                await _chat_speak(event, "ℹ️ **Istemaal:** `.tts [boy/bot/villen/demon/olddadaji/raidtts/syritts/cute/girl/robot/ghost] <text>`", reply_to_id=reply_to_id)
                 return
             await _stealth_delete(event)
             if HAS_GTTS and gTTS is not None:
@@ -2925,9 +3140,13 @@ async def start_userbot_session(session_string, owner_id):
                     tmp_mp3 = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
                     tmp_mp3.close()
                     mp3_path = tmp_mp3.name
-                    lang_code = "hi" if re.search(r'[\u0900-\u097F]', txt) else "en"
-                    tts_obj = gTTS(text=txt[:400], lang=lang_code)
+                    style_cfg = TTS_VOICE_STYLES.get(style_key or "", {})
+                    lang_code = style_cfg.get("lang") or ("hi" if re.search(r'[\u0900-\u097F]', txt) else "en")
+                    tld_code = style_cfg.get("tld", "com")
+                    slow_flag = bool(style_cfg.get("slow", False))
+                    tts_obj = gTTS(text=txt[:400], lang=lang_code, tld=tld_code, slow=slow_flag)
                     tts_obj.save(mp3_path)
+                    mp3_path = _apply_tts_voice_style(mp3_path, style_key)
                     await ubot.send_file(event.chat_id, mp3_path, voice_note=True, reply_to=reply_to_id)
                     return
                 except Exception:
@@ -2939,10 +3158,11 @@ async def start_userbot_session(session_string, owner_id):
                         except Exception:
                             pass
             try:
+                prefix = f"[{style_key}] " if style_key else ""
                 if reply_to_id:
-                    await ubot.send_message(event.chat_id, f"🔊 {txt}", reply_to=reply_to_id)
+                    await ubot.send_message(event.chat_id, f"🔊 {prefix}{txt}", reply_to=reply_to_id)
                 else:
-                    await ubot.send_message(event.chat_id, f"🔊 {txt}")
+                    await ubot.send_message(event.chat_id, f"🔊 {prefix}{txt}")
             except Exception:
                 pass
 
