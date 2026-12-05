@@ -29,7 +29,7 @@ def run_web():
 threading.Thread(target=run_web, daemon=True).start()
 
 # ==========================================
-# KASHYAP USERBOT & HOSTING BOT (STEALTH + AUTO-RECONNECT EDITION)
+# KASHYAP USERBOT & HOSTING BOT (DIRECT FUN/TTS + STEALTH EDITION)
 # OWNER: @PUNEET_17 (9167813132)
 # ==========================================
 
@@ -38,6 +38,18 @@ try:
 except ImportError:
     os.system(f"{sys.executable} -m pip install telethon")
     import telethon
+
+try:
+    from gtts import gTTS
+    HAS_GTTS = True
+except ImportError:
+    try:
+        os.system(f"{sys.executable} -m pip install gTTS")
+        from gtts import gTTS
+        HAS_GTTS = True
+    except Exception:
+        gTTS = None
+        HAS_GTTS = False
 
 from telethon import TelegramClient, events, Button
 from telethon.sessions import StringSession
@@ -750,7 +762,6 @@ def launch_userbot_supervisor(session_string: str, owner_id: int):
 async def _supervised_userbot_runner(session_string: str, owner_id: int):
     backoff = 3
     while True:
-        # Agar session remove ho chuki hai toh supervisor band karein
         if str(owner_id) not in user_sessions and owner_id not in user_sessions:
             break
         current_str = user_sessions.get(str(owner_id)) or session_string
@@ -1200,7 +1211,6 @@ async def host_login_cb(event):
             user_sessions[str(sender_id)] = session_str
             save_sessions_to_disk(user_sessions)
 
-            # Purana supervisor cancel karke naya supervisor start karein
             old_t = active_session_runners.pop(sender_id, None)
             if old_t and not old_t.done():
                 old_t.cancel()
@@ -1226,7 +1236,7 @@ async def host_login_cb(event):
         active_logins.discard(sender_id)
 
 
-# DYNAMIC USERBOT SESSION RUNNER (FULL STEALTH + KEEP-ALIVE WATCHDOG)
+# DYNAMIC USERBOT SESSION RUNNER (DIRECT FUN/TTS IN CHAT + STEALTH SAVED LOGS + WATCHDOG)
 async def start_userbot_session(session_string, owner_id):
     ubot = TelegramClient(
         StringSession(session_string),
@@ -1247,14 +1257,14 @@ async def start_userbot_session(session_string, owner_id):
         return (owner_id, chat_id)
 
     async def _stealth_delete(event):
-        """DM ya GC mein chalayi gayi command ka message turant delete karta hai taaki kisi ko na dikhe."""
+        """DM ya GC mein chalayi gayi command ka message turant delete karta hai."""
         try:
             await event.delete()
         except Exception:
             pass
 
     async def _saved_report(event, text):
-        """DM ya GC kahin bhi command chalayein, uska output/status sirf Saved Messages ('me') mein bhejta hai."""
+        """Admin/system/raid status/logs ko Saved Messages ('me') mein monospace box mein bhejta hai."""
         clean_txt = str(text).replace("```", "").strip()
         scope_label = f"DM (`{event.chat_id}`)" if event.is_private else f"GC (`{event.chat_id}`)"
         formatted = f"🛡️ **{scope_label}:**\n```{clean_txt}```"
@@ -1264,10 +1274,27 @@ async def start_userbot_session(session_string, owner_id):
             pass
 
     async def _smart_reply(event, text, delete_cmd=True):
-        """Kisi bhi DM ya GC mein koi message/reply nahi bhejega — command delete karke Saved Messages mein report dega."""
+        """Admin/raid/control/status ke liye command delete karke Saved Messages mein report bhejta hai."""
         if delete_cmd:
             await _stealth_delete(event)
         await _saved_report(event, text)
+
+    async def _chat_speak(event, text, reply_to_id=None):
+        """Fun, social, text-transform, time/date aur TTS commands ke liye usi DM ya GC mein seedha bolta hai."""
+        await _stealth_delete(event)
+        try:
+            if reply_to_id:
+                await ubot.send_message(event.chat_id, text, reply_to=reply_to_id)
+            else:
+                await ubot.send_message(event.chat_id, text)
+        except FloodWaitError as f:
+            await asyncio.sleep(f.seconds + 0.5)
+            try:
+                await ubot.send_message(event.chat_id, text)
+            except Exception:
+                pass
+        except Exception:
+            pass
 
     # GLOBAL OUTGOING COMMAND STEALTH CLEANER (SABSE PEHLE CHALEGA)
     @ubot.on(events.NewMessage(outgoing=True))
@@ -1276,7 +1303,6 @@ async def start_userbot_session(session_string, owner_id):
         if owner_id in afk_status and not raw.startswith(".afk"):
             afk_status.pop(owner_id, None)
 
-        # Koi bhi '.' command ya '/welcome' chalate hi DM/GC se turant gayab
         if raw.startswith(".") or raw.lower().startswith("/welcome"):
             await _stealth_delete(event)
             return
@@ -2120,7 +2146,7 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 pass
 
-    # 9. HACK & ANIMATION (50s HACKS INCLUDED — COMMAND HIDDEN, ANIMATION RUNS CLEAN)
+    # 9. HACK & ANIMATION (50s HACKS INCLUDED)
     async def _run_50s_hack(event, title, stages):
         msg = await ubot.send_message(event.chat_id, f"⚡ **{title} INITIATED (50s)...**")
         total = 50
@@ -2221,7 +2247,7 @@ async def start_userbot_session(session_string, owner_id):
     async def type_anim_handler(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
-            await _smart_reply(event, "ℹ️ Istemaal: .type [text]")
+            await _chat_speak(event, "ℹ️ **Istemaal:** `.type [text]`")
             return
         full = parts[1].strip()
         step = max(1, len(full) // 8)
@@ -2733,7 +2759,7 @@ async def start_userbot_session(session_string, owner_id):
     async def ubot_help_cmd(event):
         await _smart_reply(event, STATIC_COMMANDS_TEXT[:3950])
 
-    # 12. FUN, TEXT & EXTRA UTILITIES
+    # 12. FUN, TEXT, TTS & EXTRA UTILITIES (DM & GC MEIN SEEDHA BOLEGA)
     @ubot.on(events.NewMessage(pattern=r'^\.(history|nh)\b', outgoing=True))
     async def user_history_cmd(event):
         target = await _target_entity_from_event(event)
@@ -2775,29 +2801,33 @@ async def start_userbot_session(session_string, owner_id):
     @ubot.on(events.NewMessage(pattern=r'^\.roast$', outgoing=True))
     async def roast_cmd(event):
         txt = random.choice(ROAST_LINES)
+        reply_to_id = None
         if event.is_reply:
             rep = await event.get_reply_message()
-            await rep.reply(f"🔥 {txt}")
-        else:
-            await _smart_reply(event, f"🔥 {txt}")
+            reply_to_id = rep.id if rep else None
+        await _chat_speak(event, f"🔥 {txt}", reply_to_id=reply_to_id)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(iq|love|toss|dice|coin|rate)\b', outgoing=True))
     async def fun_misc_cmd(event):
         cmd = event.pattern_match.group(1)
         val = random.randint(1, 100)
+        reply_to_id = None
+        if event.is_reply:
+            rep = await event.get_reply_message()
+            reply_to_id = rep.id if rep else None
         if cmd == "iq":
-            await _smart_reply(event, f"🧠 IQ Score: {val}")
+            await _chat_speak(event, f"🧠 **IQ Score:** `{val}`", reply_to_id=reply_to_id)
         elif cmd == "love":
-            await _smart_reply(event, f"💘 Match Meter: {val}%")
+            await _chat_speak(event, f"💘 **Match Meter:** `{val}%`", reply_to_id=reply_to_id)
         elif cmd == "toss":
-            await _smart_reply(event, f"🪙 Toss: {random.choice(['Heads', 'Tails'])}")
+            await _chat_speak(event, f"🪙 **Toss:** `{random.choice(['Heads', 'Tails'])}`", reply_to_id=reply_to_id)
         elif cmd == "coin":
-            await _smart_reply(event, f"🪙 Coin: {random.choice(['Chit (Heads)', 'Pat (Tails)'])}")
+            await _chat_speak(event, f"🪙 **Coin:** `{random.choice(['Chit (Heads)', 'Pat (Tails)'])}`", reply_to_id=reply_to_id)
         elif cmd == "dice":
-            await _smart_reply(event, f"🎲 Dice: {random.randint(1, 6)}")
+            await _chat_speak(event, f"🎲 **Dice:** `{random.randint(1, 6)}`", reply_to_id=reply_to_id)
         else:
             topic = event.raw_text.split(maxsplit=1)[1] if len(event.raw_text.split(maxsplit=1)) > 1 else "Yeh"
-            await _smart_reply(event, f"⭐ Rating for {topic}: {val}/100")
+            await _chat_speak(event, f"⭐ **Rating for {topic}:** `{val}/100`", reply_to_id=reply_to_id)
 
     def _safe_calc(expr):
         cleaned = re.sub(r'[^0-9+\-*/().%\s]', '', expr)
@@ -2809,24 +2839,27 @@ async def start_userbot_session(session_string, owner_id):
     async def calc_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2:
-            await _smart_reply(event, "ℹ️ Istemaal: .calc 25 * 4 + 10")
+            await _chat_speak(event, "ℹ️ **Istemaal:** `.calc 25 * 4 + 10`")
             return
         try:
             res = _safe_calc(parts[1])
-            await _smart_reply(event, f"🧮 Result: {res}")
+            await _chat_speak(event, f"🧮 **Result:** `{res}`")
         except Exception:
-            await _smart_reply(event, "❌ Galat math expression.")
+            await _chat_speak(event, "❌ **Galat math expression.**")
 
     @ubot.on(events.NewMessage(pattern=r'^\.(mock|mock2|reverse|clap|vapor|trim|caps|lower|title)\b', outgoing=True))
     async def text_transform_cmd(event):
         cmd = event.pattern_match.group(1)
         parts = event.raw_text.split(maxsplit=1)
         src = parts[1] if len(parts) > 1 else ""
-        if not src and event.is_reply:
+        reply_to_id = None
+        if event.is_reply:
             rep = await event.get_reply_message()
-            src = (rep.raw_text or "") if rep else ""
+            reply_to_id = rep.id if rep else None
+            if not src:
+                src = (rep.raw_text or "") if rep else ""
         if not src:
-            await _smart_reply(event, f"ℹ️ Istemaal: .{cmd} [text]")
+            await _chat_speak(event, f"ℹ️ **Istemaal:** `.{cmd} [text]`")
             return
 
         if cmd in ("mock", "mock2"):
@@ -2845,33 +2878,73 @@ async def start_userbot_session(session_string, owner_id):
             out = src.lower()
         else:
             out = src.title()
-        await _smart_reply(event, out)
+        await _chat_speak(event, out, reply_to_id=reply_to_id)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(ship|slap|hug)$', outgoing=True))
     async def social_cmd(event):
         cmd = event.pattern_match.group(1)
         pct = random.randint(15, 100)
+        reply_to_id = None
+        if event.is_reply:
+            rep = await event.get_reply_message()
+            reply_to_id = rep.id if rep else None
         if cmd == "ship":
-            await _smart_reply(event, f"💞 Ship Compatibility: {pct}%")
+            await _chat_speak(event, f"💞 **Ship Compatibility:** `{pct}%`", reply_to_id=reply_to_id)
         elif cmd == "slap":
-            await _smart_reply(event, "👋💥 Slapped!")
+            await _chat_speak(event, "👋💥 **Slapped!**", reply_to_id=reply_to_id)
         else:
-            await _smart_reply(event, "🤗 Warm hug sent!")
+            await _chat_speak(event, "🤗 **Warm hug sent!**", reply_to_id=reply_to_id)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(8ball|fact|shayari|tts)\b', outgoing=True))
     async def info_fun_cmd(event):
         cmd = event.pattern_match.group(1)
+        reply_to_id = None
+        rep_text = ""
+        if event.is_reply:
+            rep = await event.get_reply_message()
+            reply_to_id = rep.id if rep else None
+            rep_text = (rep.raw_text or "").strip() if rep else ""
+
         if cmd == "8ball":
             ans = random.choice(["Haan bilkul!", "Shayad.", "Abhi nahi.", "Pakka samjho."])
-            await _smart_reply(event, f"🎱 8Ball: {ans}")
+            await _chat_speak(event, f"🎱 **8Ball:** {ans}", reply_to_id=reply_to_id)
         elif cmd == "fact":
-            await _smart_reply(event, "💡 Fact: Telegram MTProto fast encrypted messaging aur bots/userbots dono support karta hai.")
+            await _chat_speak(event, "💡 **Fact:** Telegram MTProto fast encrypted messaging aur bots/userbots dono support karta hai.", reply_to_id=reply_to_id)
         elif cmd == "shayari":
-            await _smart_reply(event, "✨ Shayari:\nWaqt aur samundar ki lehrein kisi ka intezar nahi kartin,\nApni pehchan khud banani padti hai.")
+            await _chat_speak(event, "✨ **Shayari:**\n*Waqt aur samundar ki lehrein kisi ka intezar nahi kartin,*\n*Apni pehchan khud banani padti hai.*", reply_to_id=reply_to_id)
         else:
             parts = event.raw_text.split(maxsplit=1)
-            txt = parts[1] if len(parts) > 1 else "Hello!"
-            await _smart_reply(event, f"🔊 TTS Text: {txt}")
+            txt = (parts[1].strip() if len(parts) > 1 and parts[1].strip() else rep_text)
+            if not txt:
+                await _chat_speak(event, "ℹ️ **Istemaal:** `.tts <bolne wala text>`", reply_to_id=reply_to_id)
+                return
+            await _stealth_delete(event)
+            if HAS_GTTS and gTTS is not None:
+                mp3_path = None
+                try:
+                    tmp_mp3 = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
+                    tmp_mp3.close()
+                    mp3_path = tmp_mp3.name
+                    lang_code = "hi" if re.search(r'[\u0900-\u097F]', txt) else "en"
+                    tts_obj = gTTS(text=txt[:400], lang=lang_code)
+                    tts_obj.save(mp3_path)
+                    await ubot.send_file(event.chat_id, mp3_path, voice_note=True, reply_to=reply_to_id)
+                    return
+                except Exception:
+                    pass
+                finally:
+                    if mp3_path and os.path.exists(mp3_path):
+                        try:
+                            os.remove(mp3_path)
+                        except Exception:
+                            pass
+            try:
+                if reply_to_id:
+                    await ubot.send_message(event.chat_id, f"🔊 {txt}", reply_to=reply_to_id)
+                else:
+                    await ubot.send_message(event.chat_id, f"🔊 {txt}")
+            except Exception:
+                pass
 
     @ubot.on(events.NewMessage(pattern=r'^\.steal$', outgoing=True))
     async def steal_media_cmd(event):
@@ -3066,11 +3139,11 @@ async def start_userbot_session(session_string, owner_id):
 
     @ubot.on(events.NewMessage(pattern=r'^\.time$', outgoing=True))
     async def time_cmd(event):
-        await _smart_reply(event, f"🕒 Time: {datetime.now().strftime('%I:%M:%S %p')}")
+        await _chat_speak(event, f"🕒 **Time:** `{datetime.now().strftime('%I:%M:%S %p')}`")
 
     @ubot.on(events.NewMessage(pattern=r'^\.date$', outgoing=True))
     async def date_cmd(event):
-        await _smart_reply(event, f"📅 Date: {datetime.now().strftime('%d %B %Y (%A)')}")
+        await _chat_speak(event, f"📅 **Date:** `{datetime.now().strftime('%d %B %Y (%A)')}`")
 
     @ubot.on(events.NewMessage(pattern=r'^\.afk\b', outgoing=True))
     async def afk_cmd(event):
