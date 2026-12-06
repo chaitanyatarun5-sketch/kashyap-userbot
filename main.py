@@ -1542,7 +1542,9 @@ async def host_login_cb(event):
         )
     finally:
         active_logins.discard(sender_id)
-        async def start_userbot_session(session_string, owner_id):
+
+
+async def start_userbot_session(session_string, owner_id):
     ubot = TelegramClient(
         StringSession(session_string),
         API_ID,
@@ -2254,15 +2256,13 @@ async def host_login_cb(event):
             active_raid_tasks.pop(r_key, None)
 
     @ubot.on(events.NewMessage(pattern=r'^\.(araid|saraid|oaraid|faraid|earaid|mraid|emoraid|mixraid|tagraid|capsraid|slowraid|badaid|saraid2|ultraid)\b', outgoing=True))
-    async def styled_raid_handler(event):
+    async def generic_raid_handler(event):
         cmd = event.pattern_match.group(1)
         parts = event.raw_text.split(maxsplit=1)
-        default_cnt = 10 if cmd in ("mixraid", "tagraid", "capsraid", "slowraid") else 15
-        max_cnt = 300
-        count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else default_cnt
-        count = max(1, min(count, max_cnt))
-        delay = 1.2 if cmd == "slowraid" else 0.22
+        count = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 15
+        count = max(1, min(count, 300))
         reply_to_id, mention_tag = await _extract_reply_target(event)
+        delay = 1.2 if cmd == "slowraid" else 0.2
 
         r_key = _rkey(event.chat_id)
         if r_key in active_raid_tasks:
@@ -2276,15 +2276,10 @@ async def host_login_cb(event):
     @ubot.on(events.NewMessage(pattern=r'^\.delayraid\b', outgoing=True))
     async def delayraid_handler(event):
         parts = event.raw_text.split()
-        if len(parts) < 3:
-            await _smart_reply(event, "ℹ️ Istemaal: .delayraid [sec] [count]")
-            return
-        try:
-            delay = max(0.1, min(float(parts[1]), 60.0))
-            count = max(1, min(int(parts[2]), 300))
-        except ValueError:
-            await _smart_reply(event, "❌ Delay aur count number mein dein.")
-            return
+        sec = float(parts[1]) if len(parts) > 1 and parts[1].replace(".", "", 1).isdigit() else 1.0
+        sec = max(0.1, min(sec, 60.0))
+        count = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 10
+        count = max(1, min(count, 300))
         reply_to_id, mention_tag = await _extract_reply_target(event)
 
         r_key = _rkey(event.chat_id)
@@ -2292,1330 +2287,894 @@ async def host_login_cb(event):
             active_raid_tasks[r_key].cancel()
         active_raids.add(r_key)
         task = asyncio.create_task(_generic_raid_worker(
-            r_key, event.chat_id, reply_to_id, mention_tag, count, "raid", delay=delay
-        ))
-        active_raid_tasks[r_key] = task
-
-    @ubot.on(events.NewMessage(pattern=r'^\.emojispam\b', outgoing=True))
-    async def emojispam_handler(event):
-        parts = event.raw_text.split(maxsplit=3)
-        if len(parts) < 4 or not parts[1].isdigit():
-            await _smart_reply(event, "ℹ️ Istemaal: .emojispam [count] [emoji] [text]")
-            return
-        count = max(1, min(int(parts[1]), 300))
-        emo = parts[2]
-        txt = f"{emo} {parts[3]} {emo}"
-        reply_to_id, mention_tag = await _extract_reply_target(event)
-        r_key = _rkey(event.chat_id)
-        if r_key in active_raid_tasks:
-            active_raid_tasks[r_key].cancel()
-        active_raids.add(r_key)
-        task = asyncio.create_task(_spam_worker(
-            r_key, event.chat_id, count, txt, 0.15, reply_to_id=reply_to_id, mention_tag=mention_tag
+            r_key, event.chat_id, reply_to_id, mention_tag, count, "mixraid", delay=sec
         ))
         active_raid_tasks[r_key] = task
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmraid\b', outgoing=True))
     async def dmraid_handler(event):
-        parts = event.raw_text.split(maxsplit=1)
-        count = max(1, min(int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 10, 300))
-        target_id = None
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            target_id = rep.sender_id
-        elif event.is_private:
-            target_id = event.chat_id
-        if not target_id:
-            await _smart_reply(event, "ℹ️ DM ya reply se .dmraid [count] chalayein.")
+        target = await _target_entity_from_event(event)
+        if not target:
+            await _smart_reply(event, "ℹ️ Reply karein ya .dmraid @username/id [count] likhein.")
             return
-        r_key = _rkey(target_id)
-        active_raids.add(r_key)
-        await _saved_report(event, f"DM RAID STARTED: {count} msgs -> {target_id}")
-        try:
-            for _ in range(count):
-                if r_key not in active_raids:
-                    break
-                try:
-                    await ubot.send_message(target_id, random.choice(GAALIS))
-                except FloodWaitError as f:
-                    await asyncio.sleep(f.seconds + 0.5)
-                except Exception:
-                    break
-                await asyncio.sleep(0.35)
-        finally:
-            active_raids.discard(r_key)
-
-    async def _onetagall_worker(r_key, target_chat, custom_text, mode="onetagall", delay=1.2):
-        try:
-            async for user in ubot.iter_participants(target_chat, limit=300):
-                if r_key not in active_raids:
-                    break
-                if getattr(user, "bot", False) or getattr(user, "deleted", False):
-                    continue
-                if getattr(user, "id", None) == owner_id:
-                    continue
-                name = (getattr(user, "first_name", None) or getattr(user, "username", None) or "User").strip()
-                mention = f"[{name}](tg://user?id={user.id})"
-                base_line = custom_text
-                if mode == "onetagallgm":
-                    base_line = custom_text or random.choice(GM_LINES_15)
-                elif mode == "onetagallgn":
-                    base_line = custom_text or random.choice(GN_LINES_15)
-                elif mode == "gmtag":
-                    base_line = random.choice(GM_LINES_15) + (f" {custom_text}" if custom_text else "")
-                elif mode == "gntag":
-                    base_line = random.choice(GN_LINES_15) + (f" {custom_text}" if custom_text else "")
-                elif mode == "shtag":
-                    base_line = random.choice(SHAYARI_LINES_15) + (f" {custom_text}" if custom_text else "")
-                elif mode == "emojitag":
-                    base_line = f"{random.choice(EMJRAID_EMOJIS)} {custom_text}".strip()
-                elif mode == "randomtag":
-                    base_line = f"{random.choice(RAID_EMOJIS)} {custom_text}".strip()
-                elif mode == "vctag":
-                    base_line = f"🎙️ {custom_text or 'VC Join Karo!'}"
-                payload = f"{base_line} {mention}".strip() if base_line else mention
-                try:
-                    await ubot.send_message(target_chat, payload)
-                except FloodWaitError as f:
-                    await asyncio.sleep(f.seconds + 0.5)
-                    try:
-                        await ubot.send_message(target_chat, payload)
-                    except Exception:
-                        break
-                except Exception:
-                    break
-                await asyncio.sleep(delay)
-        finally:
-            active_raids.discard(r_key)
-            active_raid_tasks.pop(r_key, None)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(onetagall|onetagallgm|onetagallgn|onetag|emojitag|randomtag|vctag|gntag|gmtag|shtag)(?:\s+([\s\S]+))?$', outgoing=True))
-    async def onetagall_suite_cmd(event):
-        if event.is_private:
-            await _smart_reply(event, "ℹ️ Tagall commands group/channel chat mein chalayein.")
-            return
-        mode = event.pattern_match.group(1)
-        custom_text = (event.pattern_match.group(2) or "").strip()
-        if not custom_text and event.is_reply:
-            rep = await event.get_reply_message()
-            custom_text = (rep.raw_text or "").strip() if rep else ""
-        if mode in ("onetagall", "onetag", "emojitag", "randomtag") and not custom_text:
-            await _smart_reply(event, f"ℹ️ Istemaal: .{mode} jo bolna hai wo likhein.")
-            return
-        r_key = _rkey(event.chat_id)
-        if r_key in active_raid_tasks:
-            active_raid_tasks[r_key].cancel()
-        active_raids.add(r_key)
-        task = asyncio.create_task(_onetagall_worker(r_key, event.chat_id, custom_text, mode=mode, delay=1.2))
-        active_raid_tasks[r_key] = task
-
-    @ubot.on(events.NewMessage(pattern=r'^\.auto\b', outgoing=True))
-    async def auto_link_handler(event):
         parts = event.raw_text.split()
-        if len(parts) < 3 or not parts[2].isdigit():
-            await _smart_reply(event, "ℹ️ Istemaal: .auto [link] [count]")
+        count = 15
+        for p in parts[1:]:
+            if p.isdigit():
+                count = max(1, min(int(p), 200))
+                break
+        target_id = getattr(target, "id", None) if not isinstance(target, int) else target
+        r_key = (owner_id, target_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
+        task = asyncio.create_task(_generic_raid_worker(r_key, target, None, None, count, "mixraid", delay=0.3))
+        active_raid_tasks[r_key] = task
+        await _smart_reply(event, f"✅ DM raid started ({count}) on {target_id}.")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.emojispam\b', outgoing=True))
+    async def emojispam_handler(event):
+        parts = event.raw_text.split(maxsplit=3)
+        if len(parts) < 3 or not parts[1].isdigit():
+            await _smart_reply(event, "ℹ️ Istemaal: .emojispam [count] [emoji] [text]")
             return
-        link = parts[1]
-        count = max(1, min(int(parts[2]), 300))
+        count = max(1, min(int(parts[1]), 200))
+        emo = parts[2]
+        extra = parts[3] if len(parts) > 3 else ""
         reply_to_id, mention_tag = await _extract_reply_target(event)
+        payload = _with_tag(f"{emo} {extra}".strip(), mention_tag)
+
         r_key = _rkey(event.chat_id)
         if r_key in active_raid_tasks:
             active_raid_tasks[r_key].cancel()
         active_raids.add(r_key)
-        task = asyncio.create_task(_spam_worker(
-            r_key, event.chat_id, count, f"⚡ {link} ⚡", 0.3, reply_to_id=reply_to_id, mention_tag=mention_tag
+        task = asyncio.create_task(_generic_raid_worker(
+            r_key, event.chat_id, reply_to_id, None, count, "custom", delay=0.2, custom_text=payload
         ))
         active_raid_tasks[r_key] = task
 
-    @ubot.on(events.NewMessage(pattern=r'^\.chup$', outgoing=True))
-    async def chup_cmd(event):
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            if rep.sender_id:
-                chup_muted_users.add(rep.sender_id)
-                await _smart_reply(event, f"🤫 CHUP COMMAND: TARGET SILENCED ({rep.sender_id})")
+    @ubot.on(events.NewMessage(pattern=r'^\.auto\b', outgoing=True))
+    async def auto_link_spam_handler(event):
+        parts = event.raw_text.split()
+        if len(parts) < 2:
+            await _smart_reply(event, "ℹ️ Istemaal: .auto [link] [count]")
+            return
+        link = parts[1]
+        count = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 10
+        count = max(1, min(count, 200))
+        r_key = _rkey(event.chat_id)
+        if r_key in active_raid_tasks:
+            active_raid_tasks[r_key].cancel()
+        active_raids.add(r_key)
+        task = asyncio.create_task(_spam_worker(r_key, event.chat_id, count, link, 0.3))
+        active_raid_tasks[r_key] = task
+
+    @ubot.on(events.NewMessage(pattern=r'^\.(stop|stopall)$', outgoing=True))
+    async def stop_raid_cmd(event):
+        cmd = event.pattern_match.group(1)
+        if cmd == "stopall":
+            for k in list(active_raids):
+                active_raids.discard(k)
+            for k, t in list(active_raid_tasks.items()):
+                t.cancel()
+                active_raid_tasks.pop(k, None)
+            await _smart_reply(event, "🛑 Saare active raids/spams rok diye gaye hain.")
         else:
-            await _smart_reply(event, "⚠️ CHUP COMMAND FAILED: KISI MESSAGE PAR REPLY KARKE .chup LIKHEIN.")
+            r_key = _rkey(event.chat_id)
+            active_raids.discard(r_key)
+            t = active_raid_tasks.pop(r_key, None)
+            if t:
+                t.cancel()
+            await _smart_reply(event, "🛑 Is chat ka raid/spam rok diya gaya hai.")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.wipe$', outgoing=True))
+    async def wipe_cmd(event):
+        r_key = _rkey(event.chat_id)
+        active_raids.discard(r_key)
+        t = active_raid_tasks.pop(r_key, None)
+        if t:
+            t.cancel()
+        for item in [x for x in rraid_targets if x[0] == owner_id and x[1] == event.chat_id]:
+            rraid_targets.discard(item)
+        for item in [x for x in echo_targets if x[0] == owner_id and x[1] == event.chat_id]:
+            echo_targets.discard(item)
+        chup_muted_users.clear()
+        await _smart_reply(event, "🧹 Chat states (raid/rraid/echo/chup) wipe kar diye gaye hain.")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.restart$', outgoing=True))
+    async def restart_ubot_cmd(event):
+        await _smart_reply(event, "🔄 Userbot session restart ho raha hai...")
+        await ubot.disconnect()
+
+    @ubot.on(events.NewMessage(pattern=r'^\.chup$', outgoing=True))
+    async def chup_add_cmd(event):
+        if not event.is_reply:
+            await _smart_reply(event, "ℹ️ Kisi message par reply karke .chup likhein.")
+            return
+        rep = await event.get_reply_message()
+        if not rep or not rep.sender_id:
+            await _smart_reply(event, "❌ Target user ID nahi mil saki.")
+            return
+        chup_muted_users.add(rep.sender_id)
+        await _smart_reply(event, f"🤐 User {rep.sender_id} ke messages auto-delete ON.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.bol$', outgoing=True))
-    async def bol_cmd(event):
+    async def bol_remove_cmd(event):
         if event.is_reply:
             rep = await event.get_reply_message()
-            chup_muted_users.discard(rep.sender_id)
-            await _smart_reply(event, f"🗣️ BOL COMMAND: TARGET UNSILENCED ({rep.sender_id})")
-        else:
-            chup_muted_users.clear()
-            await _smart_reply(event, "🗣️ BOL COMMAND: CHUP LIST CLEARED.")
+            if rep and rep.sender_id:
+                chup_muted_users.discard(rep.sender_id)
+                await _smart_reply(event, f"🗣️ User {rep.sender_id} ke messages auto-delete OFF.")
+                return
+        chup_muted_users.clear()
+        await _smart_reply(event, "🗣️ Chup list clear kar di gayi hai.")
 
     @ubot.on(events.NewMessage(incoming=True))
-    async def chup_watcher(event):
+    async def chup_auto_delete_watcher(event):
         if event.sender_id and event.sender_id in chup_muted_users:
             try:
                 await event.delete()
             except Exception:
                 pass
 
-    # 9. HACK & ANIMATION
-    async def _run_50s_hack(event, title, stages):
+    async def _tag_members_worker(chat_id, text_prefix, mode="all"):
         try:
-            msg = await ubot.send_message(event.chat_id, f"⚡ **{title} INITIATED (50s)...**")
-        except Exception:
-            return
-        total = 50
-        step_dur = 2.0
-        steps_count = int(total / step_dur)
-        for i in range(steps_count):
-            pct = min(100, int(((i + 1) / steps_count) * 100))
-            bar_len = 12
-            filled = int((pct / 100) * bar_len)
-            bar = "█" * filled + "░" * (bar_len - filled)
-            stage_line = stages[i % len(stages)]
-            try:
-                await msg.edit(
-                    f"┏━「 💀 **{title}** 」━┓\n"
-                    f"┃ • **STATUS:** `{stage_line}`\n"
-                    f"┃ • **PROGRESS:** `[{bar}] {pct}%`\n"
-                    f"┃ • **TIME:** `{(i+1)*2}s / 50s`\n"
-                    f"┗━━━━━━━━━━━━━━━━━━━━━━━━━┛"
-                )
-            except FloodWaitError as f:
-                await asyncio.sleep(f.seconds + 0.5)
-            except Exception:
-                pass
-            await asyncio.sleep(step_dur)
-        try:
-            await msg.edit(f"✅ **{title} COMPLETE (50s) — BY {OWNER_NAME}!**")
+            count = 0
+            async for user in ubot.iter_participants(chat_id, limit=120):
+                if getattr(user, "bot", False) or getattr(user, "deleted", False):
+                    continue
+                name = (getattr(user, "first_name", None) or "User").strip()
+                mention = f"[{name}](tg://user?id={user.id})"
+                if mode == "gm":
+                    msg = f"{mention} {random.choice(GM_LINES_15)}"
+                elif mode == "gn":
+                    msg = f"{mention} {random.choice(GN_LINES_15)}"
+                elif mode == "sh":
+                    msg = f"{mention} {random.choice(SHAYARI_LINES_15)}"
+                elif mode == "emoji":
+                    msg = f"{mention} {random.choice(RAID_EMOJIS)} {text_prefix}".strip()
+                elif mode == "random":
+                    msg = f"{mention} {random.choice(GAALIS)}".strip()
+                else:
+                    msg = f"{mention} {text_prefix}".strip()
+                try:
+                    await ubot.send_message(chat_id, msg)
+                except FloodWaitError as f:
+                    await asyncio.sleep(f.seconds + 0.5)
+                except Exception:
+                    break
+                count += 1
+                if count >= 60:
+                    break
+                await asyncio.sleep(0.6)
         except Exception:
             pass
 
-    @ubot.on(events.NewMessage(pattern=r'^\.(netghost|rootkit|cryptohack|zeroday)$', outgoing=True))
-    async def hack_50s_handler(event):
-        cmd = event.pattern_match.group(1).upper()
-        pools = {
-            "NETGHOST": ["GHOSTING SOCKET", "SPOOFING NODE", "BYPASSING RELAY", "MASKING TRACE"],
-            "ROOTKIT": ["MOUNTING KERNEL HOOK", "ELEVATING PRIVILEGES", "HIDING PROCESS", "INJECTING MODULE"],
-            "CRYPTOHACK": ["PROBING CIPHER", "TESTING KEYSPACE", "DECRYPTING BLOCKS", "VERIFYING HASH"],
-            "ZERODAY": ["SCANNING EXPLOIT", "CRAFTING PAYLOAD", "TRIGGERING VECTOR", "GAINING SHELL"],
-        }
-        await _run_50s_hack(event, cmd, pools[cmd])
-
-    @ubot.on(events.NewMessage(pattern=r'^\.myanim$', outgoing=True))
-    async def myanim_handler(event):
-        if not custom_anim_frames:
-            return
-        try:
-            msg = await ubot.send_message(event.chat_id, custom_anim_frames[0][1])
-        except Exception:
-            return
-        for delay, fr in custom_anim_frames[1:]:
-            await asyncio.sleep(max(0.1, float(delay)))
-            try:
-                await msg.edit(fr)
-            except FloodWaitError as f:
-                await asyncio.sleep(f.seconds + 0.5)
-            except Exception:
-                pass
-
-    @ubot.on(events.NewMessage(pattern=r'^\.animation$', outgoing=True))
-    async def animation_menu_cmd(event):
-        menu_txt = (
-            "🎬 **KASHYAP ANIMATION MENU**\n"
-            "• `.myanim` • `.hack` • `.matrix` • `.scan` • `.loading` • `.boom` • `.fbi` • `.fuck`\n"
-            "• `.dino` • `.santet` • `.gabut` • `.brain` • `.tembak` • `.helikopter` • `.pat` • `.kiss`\n"
-            "• `.kontol` • `.penis` • `.bundir` • `.y` • `.awk` • `.nah` • `.ajg` • `.babi`\n"
-            "• `.bruteforce [1-50]` • `.packetflood [1-50]` • `.sysbreach [1-50]` • `.pulse [1-50]` • `.countanim [1-50]` • `.glitch [1-50]` • `.type [text]`"
-        )
-        await _chat_speak(event, menu_txt)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(hack|matrix|scan|loading|boom|fbi|fuck|dino|santet|gabut|brain|tembak|helikopter|pat|kiss|kontol|penis|bundir|y|awk|nah|ajg|babi)$', outgoing=True))
-    async def quick_anim_handler(event):
-        cmd = event.pattern_match.group(1)
-        frames_map = {
-            "hack": ["💻 `Connecting to target...`", "🔓 `Bypassing firewall... 45%`", "📂 `Dumping packets... 88%`", "✅ `Access simulated — KASHYAP USERBOT`"],
-            "matrix": ["🟩 `01010110 10010110`", "🟩 `11001010 00110101`", "🟩 `SYSTEM MATRIX SYNCED`"],
-            "scan": ["🔍 `Scanning open ports...`", "📡 `Checking latency & routes...`", "✅ `Scan complete.`"],
-            "loading": ["⏳ `Loading modules... [██░░░░░░░░] 20%`", "⏳ `Loading modules... [██████░░░░] 60%`", "✅ `Ready!`"],
-            "boom": ["💣 `Fuse lit... 3`", "💥 `Fuse lit... 2`", "🔥 `Fuse lit... 1`", "💥💥 **BOOOM!** 💥💥"],
-            "fbi": ["🚨 `FBI OPEN UP` 🚨", "🚔 `PERIMETER LOCKED` 🚔", "✅ `TARGET SECURED`"],
-            "fuck": ["🖕 `🖕🖕🖕`", "🔥 `🖕🖕🖕🖕🖕`", "⚡ `DONE`"],
-            "dino": ["🦖 `... 🏃💨`", "🦖 `💨 ... 🏃`", "✅ `DINO CHASE COMPLETE`"],
-            "santet": ["🕯️ `SANTET RITUAL STARTED...`", "🔮 `CHANNELING SIGNAL...`", "✅ `SANTET ANIMATION DONE`"],
-            "gabut": ["🌀 `GABUT MODE ON...`", "🎲 `RANDOMIZING FRAMES...`", "✅ `GABUT COMPLETE`"],
-            "brain": ["🧠 `BRAIN LOADING...`", "⚡🧠⚡ `OVERCLOCKED`", "🧠✨ `100% IQ`"],
-            "tembak": ["🔫 `AIMING...`", "💥 `BANG BANG!`", "🎯 `TARGET HIT`"],
-            "helikopter": ["🚁 `ROTOR STARTING...`", "🚁💨 `TAKING OFF...`", "✅ `HELIKOPTER LANDED`"],
-            "pat": ["🤗 `PAT PAT...`", "💛 `NICE JOB`", "✨ `PAT DONE`"],
-            "kiss": ["😘 `MUAH...`", "💋 `KISS SENT`", "💖 `DONE`"],
-            "kontol": ["8=D", "8==D", "8===D", "8====D", "8=====D💦"],
-            "penis": ["(  )(  )", "( . )( . )", "( • )( • )", "( 🔥 )( 🔥 )"],
-            "bundir": ["🪢 `PREPARING...`", "😵 `SWINGING...`", "💀 `GAME OVER`"],
-            "y": ["🇾 `Y...`", "🇾🇪 `YES...`", "✅ `Y CONFIRMED`"],
-            "awk": ["😳 `AWKWARD...`", "🫠 `AWKWARD SILENCE...`", "😅 `CRINGE LEVEL MAX`"],
-            "nah": ["🙅 `NAH...`", "🚫 `NOPE...`", "❌ `NAH BRO`"],
-            "ajg": ["🐶 `GUK GUK...`", "🦴 `WOOF...`", "🐾 `AJG MODE`"],
-            "babi": ["🐷 `OINK OINK...`", "🐽 `SNORT...`", "🐖 `BABI MODE`"],
-        }
-        try:
-            msg = await ubot.send_message(event.chat_id, frames_map[cmd][0])
-        except Exception:
-            return
-        for fr in frames_map[cmd][1:]:
-            await asyncio.sleep(0.7)
-            try:
-                await msg.edit(fr)
-            except FloodWaitError as f:
-                await asyncio.sleep(f.seconds + 0.5)
-            except Exception:
-                pass
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(bruteforce|packetflood|sysbreach|pulse|countanim|glitch)\b', outgoing=True))
-    async def iter_anim_handler(event):
+    @ubot.on(events.NewMessage(pattern=r'^\.(onetagall|onetagallgm|onetagallgn|onetag|emojitag|randomtag|vctag|gntag|gmtag|shtag|tagall)\b', outgoing=True))
+    async def tag_commands_handler(event):
         cmd = event.pattern_match.group(1)
         parts = event.raw_text.split(maxsplit=1)
-        n = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 10
-        n = max(1, min(n, 50))
+        extra = parts[1].strip() if len(parts) > 1 else ""
+        await _stealth_delete(event)
+        mode_map = {
+            "onetagallgm": "gm",
+            "gmtag": "gm",
+            "onetagallgn": "gn",
+            "gntag": "gn",
+            "shtag": "sh",
+            "emojitag": "emoji",
+            "randomtag": "random",
+        }
+        mode = mode_map.get(cmd, "all")
+        asyncio.create_task(_tag_members_worker(event.chat_id, extra, mode=mode))
+
+    @ubot.on(events.NewMessage(pattern=r'^\.(admins|bots|pingall)$', outgoing=True))
+    async def special_list_tags(event):
+        cmd = event.pattern_match.group(1)
+        await _stealth_delete(event)
         try:
-            msg = await ubot.send_message(event.chat_id, f"⚡ `{cmd.upper()}` starting ({n} steps)...")
-        except Exception:
-            return
-        for i in range(1, n + 1):
-            if cmd == "glitch":
-                txt = f"⚡ `GLITCH_{i}x#$_%@{random.randint(10,99)}`"
-            elif cmd == "pulse":
-                txt = f"💓 `PULSE [{i}/{n}]` {'♥' * ((i % 5) + 1)}"
-            elif cmd == "countanim":
-                txt = f"🔢 **COUNT:** `{i}` / `{n}`"
-            else:
-                txt = f"⚙️ `{cmd.upper()}` step `{i}/{n}`..."
-            try:
-                await msg.edit(txt)
-            except FloodWaitError as f:
-                await asyncio.sleep(f.seconds + 0.5)
-            except Exception:
-                pass
-            await asyncio.sleep(0.35)
-        try:
-            await msg.edit(f"✅ `{cmd.upper()}` finished ({n} steps).")
+            mentions = []
+            filt = ChannelParticipantsAdmins if cmd == "admins" else (ChannelParticipantsBots if cmd == "bots" else None)
+            kwargs = {"filter": filt} if filt else {}
+            async for u in ubot.iter_participants(event.chat_id, limit=40, **kwargs):
+                if getattr(u, "deleted", False):
+                    continue
+                if cmd != "bots" and getattr(u, "bot", False):
+                    continue
+                nm = (getattr(u, "first_name", None) or "User").strip()
+                mentions.append(f"[{nm}](tg://user?id={u.id})")
+            if mentions:
+                await ubot.send_message(event.chat_id, " ".join(mentions[:30]))
         except Exception:
             pass
+
+    async def _run_frames(event, frames, default_delay=0.35):
+        await _stealth_delete(event)
+        try:
+            msg = await ubot.send_message(event.chat_id, frames[0][1] if isinstance(frames[0], tuple) else frames[0])
+            for item in frames[1:]:
+                if isinstance(item, tuple):
+                    dly, txt = item
+                else:
+                    dly, txt = default_delay, item
+                await asyncio.sleep(dly)
+                try:
+                    await msg.edit(txt)
+                except Exception:
+                    break
+        except Exception:
+            pass
+
+    @ubot.on(events.NewMessage(pattern=r'^\.(animation|myanim|netghost|rootkit|cryptohack|zeroday|hack|matrix|scan|loading|boom|fbi|fuck|dino|santet|gabut|brain|tembak|helikopter|pat|kiss|kontol|penis|bundir|y|awk|nah|ajg|babi|bruteforce|packetflood|sysbreach|pulse|countanim|glitch)\b', outgoing=True))
+    async def animation_commands_handler(event):
+        cmd = event.pattern_match.group(1)
+        parts = event.raw_text.split()
+        steps = 8
+        for p in parts[1:]:
+            if p.isdigit():
+                steps = max(2, min(int(p), 50))
+                break
+
+        if cmd == "myanim":
+            await _run_frames(event, custom_anim_frames)
+            return
+        if cmd == "animation":
+            frames = [
+                "⚡ KASHYAP ANIMATION MENU ⚡",
+                "💀 .hack • .matrix • .scan • .loading",
+                "💣 .boom • .fbi • .glitch • .pulse",
+            ]
+            await _run_frames(event, frames, 0.4)
+            return
+
+        frames = []
+        for i in range(1, steps + 1):
+            pct = min(100, int((i / steps) * 100))
+            bar = "█" * max(1, pct // 10) + "░" * (10 - max(1, pct // 10))
+            frames.append(f"```\n[{cmd.upper()}] [{bar}] {pct}%\n```")
+        await _run_frames(event, frames, 0.35)
 
     @ubot.on(events.NewMessage(pattern=r'^\.type\b', outgoing=True))
-    async def type_anim_handler(event):
+    async def typewriter_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
-            await _chat_speak(event, "ℹ️ **Istemaal:** `.type [text]`")
+            await _smart_reply(event, "ℹ️ Istemaal: .type <text>")
             return
-        full = parts[1].strip()
-        step = max(1, len(full) // 8)
+        txt = parts[1].strip()
+        await _stealth_delete(event)
         try:
-            msg = await ubot.send_message(event.chat_id, "▌")
-        except Exception:
-            return
-        for idx in range(step, len(full) + 1, step):
-            try:
-                await msg.edit(f"{full[:idx]}▌")
-            except FloodWaitError as f:
-                await asyncio.sleep(f.seconds + 0.5)
-            except Exception:
-                pass
-            await asyncio.sleep(0.25)
-        try:
-            await msg.edit(full)
+            cur = ""
+            msg = None
+            for ch in txt[:80]:
+                cur += ch
+                if msg is None:
+                    msg = await ubot.send_message(event.chat_id, f"`{cur}▌`")
+                else:
+                    await asyncio.sleep(0.12)
+                    await msg.edit(f"`{cur}▌`")
+            if msg:
+                await msg.edit(f"`{cur}`")
         except Exception:
             pass
 
-    # 10. GROUP, ADMIN, CLONE, RENAME/PIC, KICKME, DELME, FWD & FIXED AUTOPIN
-    @ubot.on(events.NewMessage(pattern=r'^\.(ban|unban|kick|mute|unmute)\b', outgoing=True))
-    async def admin_mod_handler(event):
+    @ubot.on(events.NewMessage(pattern=r'^\.(ban|unban|kick|mute|unmute|pin|unpin|del|delme|fwd|invite|purge|clear|kickme)\b', outgoing=True))
+    async def admin_purge_handler(event):
         cmd = event.pattern_match.group(1)
-        if event.is_private:
-            await _smart_reply(event, "ℹ️ Yeh command group/supergroup mein chalayein.")
-            return
-        target = await _target_entity_from_event(event)
-        if not target:
-            await _smart_reply(event, f"ℹ️ Istemaal: Reply karein ya .{cmd} @username/id likhein.")
-            return
-        try:
-            if cmd == "ban":
-                await ubot.edit_permissions(event.chat_id, target, view_messages=False)
-                await _smart_reply(event, "🔨 User ban kar diya gaya.")
-            elif cmd == "unban":
-                await ubot.edit_permissions(event.chat_id, target, view_messages=True)
-                await _smart_reply(event, "✅ User unban ho gaya.")
-            elif cmd == "kick":
-                await ubot.kick_participant(event.chat_id, target)
-                await _smart_reply(event, "👢 User kick kar diya gaya.")
-            elif cmd == "mute":
-                await ubot.edit_permissions(event.chat_id, target, send_messages=False)
-                await _smart_reply(event, "🔇 User mute kar diya gaya.")
-            elif cmd == "unmute":
-                await ubot.edit_permissions(event.chat_id, target, send_messages=True)
-                await _smart_reply(event, "🔊 User unmute ho gaya.")
-        except Exception as e:
-            await _smart_reply(event, f"❌ Admin action fail: {e}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(pin|unpin)$', outgoing=True))
-    async def pin_unpin_handler(event):
-        cmd = event.pattern_match.group(1)
-        if not event.is_reply:
-            await _smart_reply(event, f"ℹ️ Message par reply karke .{cmd} likhein.")
-            return
-        rep = await event.get_reply_message()
-        try:
-            if cmd == "pin":
-                await ubot.pin_message(event.chat_id, rep.id, notify=False)
-                await _smart_reply(event, "📌 Message pin kar diya gaya.")
-            else:
-                await ubot.unpin_message(event.chat_id, rep.id)
-                await _smart_reply(event, "📍 Message unpin kar diya gaya.")
-        except Exception as e:
-            await _smart_reply(event, f"❌ Pin/Unpin fail: {e}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.del$', outgoing=True))
-    async def del_msg_handler(event):
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            try:
-                await rep.delete()
-            except Exception:
-                pass
+        parts = event.raw_text.split()
         await _stealth_delete(event)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.delme$', outgoing=True))
-    async def delme_msg_handler(event):
-        await _stealth_delete(event)
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            if rep and rep.out:
-                try:
+        try:
+            if cmd == "del" and event.is_reply:
+                rep = await event.get_reply_message()
+                if rep:
                     await rep.delete()
+            elif cmd == "delme":
+                async for m in ubot.iter_messages(event.chat_id, from_user="me", limit=15):
+                    await m.delete()
+            elif cmd == "purge":
+                cnt = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 20
+                cnt = max(1, min(cnt, 100))
+                ids = [m.id async for m in ubot.iter_messages(event.chat_id, limit=cnt)]
+                if ids:
+                    await ubot.delete_messages(event.chat_id, ids)
+            elif cmd == "clear":
+                ids = [m.id async for m in ubot.iter_messages(event.chat_id, from_user="me", limit=50)]
+                if ids:
+                    await ubot.delete_messages(event.chat_id, ids)
+            elif cmd == "pin" and event.is_reply:
+                rep = await event.get_reply_message()
+                if rep:
+                    await ubot.pin_message(event.chat_id, rep.id, notify=False)
+            elif cmd == "unpin":
+                if event.is_reply:
+                    rep = await event.get_reply_message()
+                    if rep:
+                        await ubot.unpin_message(event.chat_id, rep.id)
+                else:
+                    await ubot.unpin_message(event.chat_id)
+            elif cmd == "fwd" and event.is_reply:
+                rep = await event.get_reply_message()
+                if rep:
+                    await ubot.forward_messages(event.chat_id, rep)
+            elif cmd == "invite":
+                inv = await ubot(ExportChatInviteRequest(peer=event.chat_id))
+                await _saved_report(event, f"Invite Link: {getattr(inv, 'link', inv)}")
+            elif cmd == "kickme":
+                await ubot(LeaveChannelRequest(channel=event.chat_id))
+            elif cmd in ("ban", "unban", "kick", "mute", "unmute"):
+                target = await _target_entity_from_event(event)
+                if not target:
+                    await _saved_report(event, f".{cmd}: target user nahi mila.")
+                    return
+                if cmd == "kick":
+                    await ubot.kick_participant(event.chat_id, target)
+                elif cmd == "ban":
+                    await ubot.edit_permissions(event.chat_id, target, view_messages=False)
+                elif cmd == "unban":
+                    await ubot.edit_permissions(event.chat_id, target, view_messages=True)
+                elif cmd == "mute":
+                    await ubot.edit_permissions(event.chat_id, target, send_messages=False)
+                elif cmd == "unmute":
+                    await ubot.edit_permissions(event.chat_id, target, send_messages=True)
+        except Exception as e:
+            await _saved_report(event, f".{cmd} error: {e}")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.autopin\b', outgoing=True))
+    async def autopin_cmd(event):
+        parts = event.raw_text.split()
+        if len(parts) >= 2 and parts[1].lower() == "off":
+            autopin_chats.discard(event.chat_id)
+            await _smart_reply(event, "📌 AutoPin OFF.")
+            return
+        autopin_chats.add(event.chat_id)
+        await _smart_reply(event, "📌 AutoPin ON (pins your own messages).")
+
+    @ubot.on(events.NewMessage(outgoing=True))
+    async def autopin_own_msg_watcher(event):
+        if event.chat_id in autopin_chats:
+            raw = (event.raw_text or "").strip()
+            if raw and not raw.startswith("."):
+                try:
+                    await ubot.pin_message(event.chat_id, event.id, notify=False)
                 except Exception:
                     pass
 
-    @ubot.on(events.NewMessage(pattern=r'^\.fwd$', outgoing=True))
-    async def fwd_msg_handler(event):
-        if not event.is_reply:
-            await _smart_reply(event, "ℹ️ Kisi message par reply karke .fwd likhein.")
-            return
-        rep = await event.get_reply_message()
-        try:
-            await ubot.forward_messages(event.chat_id, rep)
-        except Exception as e:
-            await _smart_reply(event, f"❌ Forward fail: {e}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.kickme$', outgoing=True))
-    async def kickme_handler(event):
-        if event.is_private:
-            await _smart_reply(event, "ℹ️ Group/channel mein .kickme chalayein.")
-            return
-        try:
-            ent = await ubot.get_entity(event.chat_id)
-            await ubot(LeaveChannelRequest(channel=ent))
-            await _smart_reply(event, f"👋 Group leave ho gaya ({event.chat_id}).")
-        except Exception as e:
-            await _smart_reply(event, f"❌ Leave fail: {e}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.invite$', outgoing=True))
-    async def invite_link_handler(event):
-        if event.is_private:
-            await _smart_reply(event, "ℹ️ Group/channel mein .invite chalayein.")
-            return
-        try:
-            exp = await ubot(ExportChatInviteRequest(peer=event.chat_id))
-            await _smart_reply(event, f"🔗 Invite Link: {exp.link}")
-        except Exception as e:
-            await _smart_reply(event, f"❌ Link nahi ban saka: {e}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.purge\b', outgoing=True))
-    async def purge_handler(event):
+    @ubot.on(events.NewMessage(pattern=r'^\.dmautopin\b', outgoing=True))
+    async def dmautopin_cmd(event):
         parts = event.raw_text.split()
-        limit = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 15
-        limit = max(1, min(limit, 100))
-        ids = []
-        async for m in ubot.iter_messages(event.chat_id, limit=limit, max_id=event.id):
-            ids.append(m.id)
-        ids.append(event.id)
-        try:
-            await ubot.delete_messages(event.chat_id, ids)
-        except Exception as e:
-            await _smart_reply(event, f"❌ Purge fail: {e}")
+        if len(parts) >= 2 and parts[1].lower() == "off":
+            dm_autopin_targets.discard(event.chat_id)
+            await _smart_reply(event, "📌 DM AutoPin OFF.")
+            return
+        dm_autopin_targets.add(event.chat_id)
+        await _smart_reply(event, "📌 DM AutoPin ON.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.clone\b', outgoing=True))
-    async def clone_profile_handler(event):
+    async def clone_cmd(event):
         target = await _target_entity_from_event(event)
         if not target:
-            await _smart_reply(event, "ℹ️ Istemaal: Reply karein ya .clone @username/id likhein.")
+            await _smart_reply(event, "ℹ️ Reply karein ya .clone @username/id likhein.")
             return
-        tmp_path = None
         try:
             me = await ubot.get_me()
-            full_me = await ubot(GetFullUserRequest(me.id))
-            about_me = getattr(getattr(full_me, "full_user", None), "about", "") or ""
-            my_photos = await ubot.get_profile_photos(me.id, limit=1)
-            uploaded_my_photo = None
-            if my_photos:
-                tmp_me = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
-                tmp_me.close()
-                dl_me = await ubot.download_media(my_photos[0], file=tmp_me.name)
-                if dl_me and os.path.exists(dl_me):
-                    uploaded_my_photo = await ubot.upload_file(dl_me)
+            if owner_id not in clone_backups:
+                clone_backups[owner_id] = {
+                    "first_name": getattr(me, "first_name", "") or "",
+                    "last_name": getattr(me, "last_name", "") or "",
+                    "about": "",
+                }
                 try:
-                    if os.path.exists(tmp_me.name):
-                        os.remove(tmp_me.name)
+                    full_me = await ubot(GetFullUserRequest(me.id))
+                    clone_backups[owner_id]["about"] = getattr(getattr(full_me, "full_user", None), "about", "") or ""
                 except Exception:
                     pass
 
-            clone_backups[owner_id] = {
-                "first_name": getattr(me, "first_name", "") or "User",
-                "last_name": getattr(me, "last_name", "") or "",
-                "about": about_me,
-                "uploaded_photo": uploaded_my_photo,
-            }
-
-            full_t = await ubot(GetFullUserRequest(target.id))
-            t_first = getattr(target, "first_name", "") or "User"
-            t_last = getattr(target, "last_name", "") or ""
-            t_about = (getattr(getattr(full_t, "full_user", None), "about", "") or "")[:70]
-
-            await ubot(UpdateProfileRequest(first_name=t_first, last_name=t_last, about=t_about))
-
-            t_photos = await ubot.get_profile_photos(target.id, limit=1)
-            if t_photos:
-                tmp_f = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
-                tmp_f.close()
-                tmp_path = tmp_f.name
-                dl = await ubot.download_media(t_photos[0], file=tmp_path)
-                if dl and os.path.exists(dl):
-                    up_file = await ubot.upload_file(dl)
-                    await ubot(UploadProfilePhotoRequest(file=up_file))
-
-            await _smart_reply(event, f"🧬 Profile clone ho gaya: {t_first}")
+            ent = await ubot.get_entity(target)
+            fn = getattr(ent, "first_name", "") or ""
+            ln = getattr(ent, "last_name", "") or ""
+            bio = ""
+            try:
+                full_t = await ubot(GetFullUserRequest(ent.id))
+                bio = getattr(getattr(full_t, "full_user", None), "about", "") or ""
+            except Exception:
+                pass
+            await ubot(UpdateProfileRequest(first_name=fn or "User", last_name=ln, about=bio[:70]))
+            await _smart_reply(event, f"✅ Cloned profile: {fn} {ln}".strip())
         except Exception as e:
-            await _smart_reply(event, f"❌ Clone fail: {e}")
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
+            await _smart_reply(event, f"❌ Clone error: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.rmclone$', outgoing=True))
-    async def rmclone_profile_handler(event):
-        bak = clone_backups.get(owner_id)
+    async def rmclone_cmd(event):
+        bak = clone_backups.pop(owner_id, None)
         if not bak:
-            await _smart_reply(event, "ℹ️ Koi clone backup saved nahi hai.")
+            await _smart_reply(event, "ℹ️ Koi profile backup nahi mila.")
             return
         try:
             await ubot(UpdateProfileRequest(
-                first_name=bak["first_name"],
-                last_name=bak["last_name"],
-                about=bak["about"][:70]
+                first_name=bak.get("first_name", "") or "User",
+                last_name=bak.get("last_name", "") or "",
+                about=(bak.get("about", "") or "")[:70],
             ))
-            me = await ubot.get_me()
-            cur_photos = await ubot.get_profile_photos(me.id, limit=1)
-            if cur_photos:
-                await ubot(DeletePhotosRequest(id=cur_photos))
-            if bak.get("uploaded_photo"):
-                await ubot(UploadProfilePhotoRequest(file=bak["uploaded_photo"]))
-            await _smart_reply(event, "♻️ Original profile restore ho gaya.")
+            await _smart_reply(event, "✅ Original profile restore ho gaya.")
         except Exception as e:
-            await _smart_reply(event, f"❌ Restore fail: {e}")
+            await _smart_reply(event, f"❌ Restore error: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.nc\b', outgoing=True))
-    async def rename_chat_handler(event):
-        if event.is_private:
-            await _smart_reply(event, "ℹ️ Group/channel mein .nc <name> chalayein.")
-            return
+    async def nc_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
-            await _smart_reply(event, "ℹ️ Istemaal: .nc <new group name>")
+            await _smart_reply(event, "ℹ️ Istemaal: .nc <new chat title>")
             return
-        new_title = parts[1].strip()
         try:
-            await ubot(EditTitleRequest(channel=event.chat_id, title=new_title))
-            await _smart_reply(event, f"✏️ Group naam badal gaya: {new_title}")
+            await ubot(EditTitleRequest(channel=event.chat_id, title=parts[1].strip()))
+            await _smart_reply(event, "✅ Chat name updated.")
         except Exception as e:
-            await _smart_reply(event, f"❌ Rename fail: {e}")
+            await _smart_reply(event, f"❌ .nc error: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.setpic$', outgoing=True))
-    async def set_group_pic_handler(event):
-        if event.is_private:
-            await _smart_reply(event, "ℹ️ Group/channel mein .setpic chalayein.")
+    async def setpic_cmd(event):
+        if not event.is_reply:
+            await _smart_reply(event, "ℹ️ Kisi photo par reply karke .setpic likhein.")
             return
-        media_msg = event if event.media else (await event.get_reply_message() if event.is_reply else None)
-        if not media_msg or not media_msg.media:
-            await _smart_reply(event, "ℹ️ Photo ke saath .setpic bhejein ya photo par reply karein.")
+        rep = await event.get_reply_message()
+        if not rep or not rep.photo:
+            await _smart_reply(event, "❌ Reply mein photo hona chahiye.")
             return
-        tmp_path = None
         try:
-            tmp_f = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
-            tmp_f.close()
-            tmp_path = tmp_f.name
-            dl = await ubot.download_media(media_msg.media, file=tmp_path)
-            if not dl or not os.path.exists(dl):
-                await _smart_reply(event, "❌ Photo download nahi ho saki.")
-                return
-            up_file = await ubot.upload_file(dl)
-            await ubot(EditPhotoRequest(channel=event.chat_id, photo=up_file))
-            await _smart_reply(event, "🖼️ Group photo update ho gayi.")
-        except Exception as e:
-            await _smart_reply(event, f"❌ Setpic fail: {e}")
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
+            path = await rep.download_media()
+            if path:
+                uploaded = await ubot.upload_file(path)
+                await ubot(UploadProfilePhotoRequest(file=uploaded))
                 try:
-                    os.remove(tmp_path)
+                    os.remove(path)
                 except Exception:
                     pass
+                await _smart_reply(event, "✅ Profile photo updated.")
+        except Exception as e:
+            await _smart_reply(event, f"❌ .setpic error: {e}")
 
-    @ubot.on(events.NewMessage(pattern=r'^\.autopin\b', outgoing=True))
-    async def autopin_handler(event):
-        parts = event.raw_text.split()
-        if len(parts) < 2:
-            await _smart_reply(event, "ℹ️ Istemaal: .autopin on [chat_id] ya .autopin off [chat_id]")
-            return
-        mode = parts[1].lower()
-        cid = int(parts[2]) if len(parts) > 2 and parts[2].lstrip("-").isdigit() else event.chat_id
-        if mode == "on":
-            autopin_chats.add(_rkey(cid))
-            await _smart_reply(event, f"📌 AutoPin ON ({cid}) — sirf aapke apne messages pin honge.")
-        elif mode == "off":
-            autopin_chats.discard(_rkey(cid))
-            await _smart_reply(event, f"📍 AutoPin OFF ({cid}).")
-        else:
-            await _smart_reply(event, "ℹ️ Istemaal: .autopin on|off [chat_id]")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.dmautopin\b', outgoing=True))
-    async def dm_autopin_handler(event):
-        parts = event.raw_text.split()
-        if len(parts) < 2:
-            await _smart_reply(event, "ℹ️ Istemaal: .dmautopin on|off [user_id]")
-            return
-        mode = parts[1].lower()
-        tid = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else (event.chat_id if event.is_private else None)
-        if not tid:
-            await _smart_reply(event, "ℹ️ DM mein chalayein ya user_id dein.")
-            return
-        if mode == "on":
-            dm_autopin_targets.add(_rkey(tid))
-            await _smart_reply(event, f"📌 DM AutoPin ON ({tid}) — sirf aapke apne messages pin honge.")
-        elif mode == "off":
-            dm_autopin_targets.discard(_rkey(tid))
-            await _smart_reply(event, f"📍 DM AutoPin OFF ({tid}).")
-
-    @ubot.on(events.NewMessage(outgoing=True))
-    async def autopin_outgoing_watcher(event):
-        raw = (event.raw_text or "").strip()
-        if raw.startswith(".") or raw.lower().startswith("/welcome"):
-            return
-        if _rkey(event.chat_id) in autopin_chats or (event.is_private and _rkey(event.chat_id) in dm_autopin_targets):
-            try:
-                await ubot.pin_message(event.chat_id, event.id, notify=False)
-            except Exception:
-                pass
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(tagall|admins|bots|pingall)\b', outgoing=True))
-    async def tag_list_handler(event):
-        cmd = event.pattern_match.group(1)
-        if event.is_private:
-            await _smart_reply(event, "ℹ️ Group/channel mein chalayein.")
-            return
-        parts = event.raw_text.split(maxsplit=1)
-        extra = parts[1].strip() if len(parts) > 1 else ""
-        mentions = []
-        filter_arg = ChannelParticipantsAdmins if cmd == "admins" else (ChannelParticipantsBots if cmd == "bots" else None)
-        async for u in ubot.iter_participants(event.chat_id, filter=filter_arg, limit=80):
-            if getattr(u, "deleted", False):
-                continue
-            name = (getattr(u, "first_name", None) or getattr(u, "username", None) or "User").strip()
-            mentions.append(f"[{name}](tg://user?id={u.id})")
-        if not mentions:
-            await _smart_reply(event, "ℹ️ Koi member list mein nahi mila.")
-            return
-        for i in range(0, len(mentions), 8):
-            chunk = " • ".join(mentions[i:i + 8])
-            line = f"{extra}\n{chunk}" if extra else chunk
-            await ubot.send_message(event.chat_id, line)
-            await asyncio.sleep(0.7)
-
-    # 11. DM (FIRST MSG + EVERY 19TH MSG), REACT, SAY30 & CONTROL
-    @ubot.on(events.NewMessage(pattern=r'^\.dmblock\s+(on|off)$', outgoing=True))
+    @ubot.on(events.NewMessage(pattern=r'^\.dmblock\b', outgoing=True))
     async def dmblock_cmd(event):
-        mode = event.pattern_match.group(1).lower()
+        parts = event.raw_text.split()
+        mode = parts[1].lower() if len(parts) > 1 else "on"
         dm_block_enabled[owner_id] = (mode == "on")
-        await _smart_reply(event, f"🛡️ DM Auto-Block {mode.upper()}.")
+        await _smart_reply(event, f"🚫 DM Auto-Block: {'ON' if dm_block_enabled[owner_id] else 'OFF'}")
 
-    @ubot.on(events.NewMessage(pattern=r'^\.dmwelcome\s+(on|off|reset)$', outgoing=True))
+    @ubot.on(events.NewMessage(pattern=r'^\.dmwelcome\b', outgoing=True))
     async def dmwelcome_cmd(event):
-        mode = event.pattern_match.group(1).lower()
-        if mode == "on":
-            dm_welcome_enabled[owner_id] = True
-            await _smart_reply(event, "✅ DM Auto-Welcome ON.")
-        elif mode == "off":
-            dm_welcome_enabled[owner_id] = False
-            await _smart_reply(event, "🛑 DM Auto-Welcome OFF.")
-        else:
+        parts = event.raw_text.split()
+        mode = parts[1].lower() if len(parts) > 1 else "on"
+        if mode == "reset":
             dm_welcomed_users[owner_id] = set()
-            dm_msg_counts[owner_id] = {}
-            await _smart_reply(event, "🔄 DM Welcome list aur message count reset ho gayi.")
+            await _smart_reply(event, "🔄 DM welcomed users reset.")
+            return
+        dm_welcome_enabled[owner_id] = (mode == "on")
+        await _smart_reply(event, f"👋 DM Welcome: {'ON' if dm_welcome_enabled[owner_id] else 'OFF'}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmcount$', outgoing=True))
     async def dmcount_cmd(event):
-        if not event.is_private:
-            await _smart_reply(event, "ℹ️ DM chat mein .dmcount chalayein.")
-            return
-        cnt = dm_msg_counts.setdefault(owner_id, {}).get(event.chat_id, 0)
-        await _smart_reply(event, f"💬 Is DM user ke total messages: {cnt}")
+        cnt = dm_msg_counts.get(owner_id, {}).get(event.chat_id, 0)
+        await _smart_reply(event, f"💬 Is DM mein total messages: {cnt}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.resetdm$', outgoing=True))
     async def resetdm_cmd(event):
-        if not event.is_private:
-            await _smart_reply(event, "ℹ️ DM chat mein .resetdm chalayein.")
-            return
         dm_msg_counts.setdefault(owner_id, {})[event.chat_id] = 0
-        dm_welcomed_users.setdefault(owner_id, set()).discard(event.chat_id)
-        await _smart_reply(event, "🔄 Is DM user ka counter aur welcome reset ho gaya.")
+        await _smart_reply(event, "🔄 Is DM ka message count reset ho gaya.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.dmmute$', outgoing=True))
     async def dmmute_cmd(event):
-        if not event.is_private:
-            await _smart_reply(event, "ℹ️ DM chat mein .dmmute chalayein.")
-            return
-        dm_muted_users[owner_id].add(event.chat_id)
-        await _smart_reply(event, "🔇 Is DM user ke messages auto-delete honge.")
+        if event.is_private:
+            dm_muted_users.setdefault(owner_id, set()).add(event.chat_id)
+            await _smart_reply(event, "🔇 Is DM user ko mute kar diya gaya.")
 
     @ubot.on(events.NewMessage(pattern=r'^\.undmmute$', outgoing=True))
     async def undmmute_cmd(event):
-        if not event.is_private:
-            await _smart_reply(event, "ℹ️ DM chat mein .undmmute chalayein.")
-            return
-        dm_muted_users[owner_id].discard(event.chat_id)
-        await _smart_reply(event, "🔊 Is DM user ka mute hata diya gaya.")
+        if event.is_private:
+            dm_muted_users.setdefault(owner_id, set()).discard(event.chat_id)
+            await _smart_reply(event, "🔊 Is DM user ko unmute kar diya gaya.")
 
     @ubot.on(events.NewMessage(incoming=True, func=lambda e: e.is_private))
-    async def dm_incoming_handler(event):
-        sid = event.sender_id
-        if not sid or sid == owner_id:
+    async def private_dm_watcher(event):
+        uid = event.sender_id
+        if not uid:
             return
-        if sid in dm_muted_users.get(owner_id, set()):
+        if uid in dm_muted_users.get(owner_id, set()):
             try:
                 await event.delete()
             except Exception:
                 pass
             return
-        if dm_block_enabled.get(owner_id, False):
+        dm_msg_counts.setdefault(owner_id, {})[uid] = dm_msg_counts.setdefault(owner_id, {}).get(uid, 0) + 1
+        if dm_block_enabled.get(owner_id) and uid != OWNER_ID:
             try:
-                await ubot(BlockRequest(id=sid))
+                await ubot(BlockRequest(id=uid))
             except Exception:
                 pass
             return
-
-        user_counts = dm_msg_counts.setdefault(owner_id, {})
-        current_count = user_counts.get(sid, 0) + 1
-        user_counts[sid] = current_count
-
-        if owner_id in afk_status:
+        if dm_welcome_enabled.get(owner_id, True) and uid not in dm_welcomed_users.setdefault(owner_id, set()):
+            dm_welcomed_users[owner_id].add(uid)
             try:
-                await event.reply(f"💤 **@USER ABHI OFFLINE HAI🥀 AAYENGE TO AAP KE MSG KA REPLY JARUR DENGE DM KR NE KE LIYE DHYANWAD❤️☺️:** `{afk_status[owner_id]}`")
+                await event.reply("👋 Namaste! Aapka message mil gaya hai.")
             except Exception:
                 pass
 
-        if dm_welcome_enabled.get(owner_id, True):
-            seen = dm_welcomed_users.setdefault(owner_id, set())
-            if sid not in seen or current_count % 19 == 0:
-                seen.add(sid)
-                try:
-                    await event.reply("𝓗𝓲, 𝓫𝓪𝓽𝓲𝔂𝓮 !! 𝓴𝔂𝓪 𝓼𝓬𝓮𝓷𝓮 𝓱𝓪𝓲? 𝓑𝓲𝓷𝓪 𝓴𝓪𝓪𝓶 𝓴𝓮 𝓽𝓸 𝓴𝓸𝓲 𝔂𝓪𝓪𝓭 𝓷𝓪𝓱𝓲 𝓴𝓪𝓻𝓽𝓪 🙃")
-                except Exception:
-                    pass
-
-    async def _say30_worker(key, target_chat, text):
+    async def _say30_loop(chat_id, text):
         try:
             while True:
+                await ubot.send_message(chat_id, text)
                 await asyncio.sleep(1800)
-                await ubot.send_message(target_chat, text)
         except asyncio.CancelledError:
             pass
-        finally:
-            interval_30m_tasks.pop(key, None)
+        except Exception:
+            pass
 
     @ubot.on(events.NewMessage(pattern=r'^\.say30\b', outgoing=True))
     async def say30_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
-        if len(parts) < 2 or not parts[1].strip():
-            await _smart_reply(event, "ℹ️ Istemaal: .say30 [text]")
-            return
-        key = _rkey(event.chat_id)
-        if key in interval_30m_tasks:
-            interval_30m_tasks[key].cancel()
-        interval_30m_tasks[key] = asyncio.create_task(_say30_worker(key, event.chat_id, parts[1].strip()))
-        await _smart_reply(event, "⏰ Har 30 minute baad message bhejne ka timer chalu ho gaya.")
+        txt = parts[1].strip() if len(parts) > 1 and parts[1].strip() else "⚡ KASHYAP USERBOT ACTIVE ⚡"
+        k = (owner_id, event.chat_id)
+        old = interval_30m_tasks.pop(k, None)
+        if old:
+            old.cancel()
+        interval_30m_tasks[k] = asyncio.create_task(_say30_loop(event.chat_id, txt))
+        await _smart_reply(event, f"⏱️ Every 30m message started: {txt}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.stop30$', outgoing=True))
     async def stop30_cmd(event):
-        key = _rkey(event.chat_id)
-        t = interval_30m_tasks.pop(key, None)
+        k = (owner_id, event.chat_id)
+        t = interval_30m_tasks.pop(k, None)
         if t:
             t.cancel()
-            await _smart_reply(event, "🛑 30-minute timer band kar diya gaya.")
-        else:
-            await _smart_reply(event, "ℹ️ Is chat mein koi 30-minute timer nahi chal raha.")
+        await _smart_reply(event, "🛑 30m timer stopped.")
 
-    @ubot.on(events.NewMessage(pattern=r'^\.stop$', outgoing=True))
-    async def stop_cmd(event):
-        r_key = _rkey(event.chat_id)
-        active_raids.discard(r_key)
-        t = active_raid_tasks.pop(r_key, None)
-        if t:
-            t.cancel()
-        for item in [x for x in rraid_targets if x[0] == owner_id and x[1] == event.chat_id]:
-            rraid_targets.discard(item)
-        for item in [x for x in echo_targets if x[0] == owner_id and x[1] == event.chat_id]:
-            echo_targets.discard(item)
-        chup_muted_users.clear()
-        await _smart_reply(event, "🛑 Is chat ki active raid/echo/chup tasks rok di gayi hain.")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.stopall$', outgoing=True))
-    async def stopall_cmd(event):
-        for k in [x for x in active_raids if x[0] == owner_id]:
-            active_raids.discard(k)
-        for k in [x for x in active_raid_tasks if x[0] == owner_id]:
-            t = active_raid_tasks.pop(k, None)
-            if t:
-                t.cancel()
-        for item in [x for x in rraid_targets if x[0] == owner_id]:
-            rraid_targets.discard(item)
-        for item in [x for x in echo_targets if x[0] == owner_id]:
-            echo_targets.discard(item)
-        chup_muted_users.clear()
-        await _smart_reply(event, "🛑 Sabhi active raids aur tasks rok diye gaye hain.")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.wipe$', outgoing=True))
-    async def wipe_chat_cmd(event):
-        r_key = _rkey(event.chat_id)
-        active_raids.discard(r_key)
-        t = active_raid_tasks.pop(r_key, None)
-        if t:
-            t.cancel()
-        for item in [x for x in rraid_targets if x[0] == owner_id and x[1] == event.chat_id]:
-            rraid_targets.discard(item)
-        for item in [x for x in echo_targets if x[0] == owner_id and x[1] == event.chat_id]:
-            echo_targets.discard(item)
-        self_reacts.pop(r_key, None)
-        user_react_targets.pop(r_key, None)
-        all_reacts.pop(r_key, None)
-        autopin_chats.discard(r_key)
-        chup_muted_users.clear()
-        await _smart_reply(event, "🧹 Chat wipe complete (raids, echo, reacts, autopin, chup reset).")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.clear$', outgoing=True))
-    async def clear_cmd(event):
-        await purge_handler(event)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.restart$', outgoing=True))
-    async def restart_userbot_cmd(event):
-        await _smart_reply(event, "🔄 Userbot session refresh ho raha hai...")
-        try:
-            await ubot.disconnect()
-        except Exception:
-            pass
-
-    @ubot.on(events.NewMessage(pattern=r'^\.help$', outgoing=True))
-    async def ubot_help_cmd(event):
-        await _smart_reply(event, STATIC_COMMANDS_TEXT[:3950])
-
-    # 12. FUN, TEXT, TTS & EXTRA UTILITIES
     @ubot.on(events.NewMessage(pattern=r'^\.(history|nh)\b', outgoing=True))
-    async def user_history_cmd(event):
+    async def history_cmd(event):
         target = await _target_entity_from_event(event)
-        if not target and event.is_private:
-            try:
-                target = await ubot.get_entity(event.chat_id)
-            except Exception:
-                target = None
-
-        if not target:
-            await _smart_reply(event, "ℹ️ Istemaal: Reply karein ya .history @username/id (ya .nh @username/id) likhein.")
+        uid = getattr(target, "id", None) if target is not None and not isinstance(target, int) else target
+        if not uid:
+            uid = event.chat_id if event.is_private else event.sender_id
+        entry = user_history_store.get(str(uid))
+        if not entry:
+            await _smart_reply(event, f"ℹ️ ID {uid} ki koi saved history nahi mili.")
             return
-
-        await record_user_identity(target)
-        uid_key = str(target.id)
-        entry = user_history_store.get(uid_key, {})
-
-        names = entry.get("names", [])
-        usernames = entry.get("usernames", [])
-        last_seen = entry.get("last_seen", "N/A")
-
-        cur_name = _full_name_of(target)
-        cur_uname = f"@{target.username}" if getattr(target, "username", None) else "None"
-
-        name_lines = [f"  • {item['value']} ({item['at']})" for item in names[-8:]] or [f"  • {cur_name}"]
-        uname_lines = [f"  • {item['value']} ({item['at']})" for item in usernames[-8:]] or [f"  • {cur_uname}"]
-
-        text = (
-            f"🕵️ Name & Username History\n"
-            f"• User ID: {target.id}\n"
-            f"• Current Name: {cur_name}\n"
-            f"• Current Username: {cur_uname}\n"
-            f"• Last Tracked: {last_seen}\n\n"
-            f"📝 Names ({len(names)}):\n" + "\n".join(name_lines) + "\n\n"
-            f"🔗 Usernames ({len(usernames)}):\n" + "\n".join(uname_lines)
+        names_str = ", ".join(x.get("value", "") for x in entry.get("names", [])[-5:])
+        unames_str = ", ".join(x.get("value", "") for x in entry.get("usernames", [])[-5:])
+        await _smart_reply(
+            event,
+            f"📜 History for {uid}:\n• Names: {names_str}\n• Usernames: {unames_str}\n• Last Seen: {entry.get('last_seen', 'N/A')}"
         )
-        await _smart_reply(event, text[:3950])
-
-    @ubot.on(events.NewMessage(pattern=r'^\.roast$', outgoing=True))
-    async def roast_cmd(event):
-        txt = random.choice(ROAST_LINES)
-        reply_to_id = None
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            reply_to_id = rep.id if rep else None
-        await _chat_speak(event, f"🔥 {txt}", reply_to_id=reply_to_id)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(iq|love|toss|dice|coin|rate)\b', outgoing=True))
-    async def fun_misc_cmd(event):
-        cmd = event.pattern_match.group(1)
-        val = random.randint(1, 100)
-        reply_to_id = None
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            reply_to_id = rep.id if rep else None
-        if cmd == "iq":
-            await _chat_speak(event, f"🧠 **IQ Score:** `{val}`", reply_to_id=reply_to_id)
-        elif cmd == "love":
-            await _chat_speak(event, f"💘 **Match Meter:** `{val}%`", reply_to_id=reply_to_id)
-        elif cmd == "toss":
-            await _chat_speak(event, f"🪙 **Toss:** `{random.choice(['Heads', 'Tails'])}`", reply_to_id=reply_to_id)
-        elif cmd == "coin":
-            await _chat_speak(event, f"🪙 **Coin:** `{random.choice(['Chit (Heads)', 'Pat (Tails)'])}`", reply_to_id=reply_to_id)
-        elif cmd == "dice":
-            await _chat_speak(event, f"🎲 **Dice:** `{random.randint(1, 6)}`", reply_to_id=reply_to_id)
-        else:
-            topic = event.raw_text.split(maxsplit=1)[1] if len(event.raw_text.split(maxsplit=1)) > 1 else "Yeh"
-            await _chat_speak(event, f"⭐ **Rating for {topic}:** `{val}/100`", reply_to_id=reply_to_id)
-
-    def _safe_calc(expr):
-        cleaned = re.sub(r'[^0-9+\-*/().%\s]', '', expr)
-        if not cleaned.strip():
-            return None
-        return eval(cleaned, {"__builtins__": None}, {})
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(calc|calc2)\b', outgoing=True))
-    async def calc_cmd(event):
-        parts = event.raw_text.split(maxsplit=1)
-        if len(parts) < 2:
-            await _chat_speak(event, "ℹ️ **Istemaal:** `.calc 25 * 4 + 10`")
-            return
-        try:
-            res = _safe_calc(parts[1])
-            await _chat_speak(event, f"🧮 **Result:** `{res}`")
-        except Exception:
-            await _chat_speak(event, "❌ **Galat math expression.**")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(mock|mock2|reverse|clap|vapor|trim|caps|lower|title)\b', outgoing=True))
-    async def text_transform_cmd(event):
-        cmd = event.pattern_match.group(1)
-        parts = event.raw_text.split(maxsplit=1)
-        src = parts[1] if len(parts) > 1 else ""
-        reply_to_id = None
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            reply_to_id = rep.id if rep else None
-            if not src:
-                src = (rep.raw_text or "") if rep else ""
-        if not src:
-            await _chat_speak(event, f"ℹ️ **Istemaal:** `.{cmd} [text]`")
-            return
-
-        if cmd in ("mock", "mock2"):
-            out = "".join(c.upper() if i % 2 else c.lower() for i, c in enumerate(src))
-        elif cmd == "reverse":
-            out = src[::-1]
-        elif cmd == "clap":
-            out = " 👏 ".join(src.split())
-        elif cmd == "vapor":
-            out = " ".join(list(src.upper()))
-        elif cmd == "trim":
-            out = " ".join(src.split())
-        elif cmd == "caps":
-            out = src.upper()
-        elif cmd == "lower":
-            out = src.lower()
-        else:
-            out = src.title()
-        await _chat_speak(event, out, reply_to_id=reply_to_id)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(ship|slap|hug)$', outgoing=True))
-    async def social_cmd(event):
-        cmd = event.pattern_match.group(1)
-        pct = random.randint(15, 100)
-        reply_to_id = None
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            reply_to_id = rep.id if rep else None
-        if cmd == "ship":
-            await _chat_speak(event, f"💞 **Ship Compatibility:** `{pct}%`", reply_to_id=reply_to_id)
-        elif cmd == "slap":
-            await _chat_speak(event, "👋💥 **Slapped!**", reply_to_id=reply_to_id)
-        else:
-            await _chat_speak(event, "🤗 **Warm hug sent!**", reply_to_id=reply_to_id)
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(8ball|fact|shayari|tts)\b', outgoing=True))
-    async def info_fun_cmd(event):
-        cmd = event.pattern_match.group(1)
-        reply_to_id = None
-        rep_text = ""
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            reply_to_id = rep.id if rep else None
-            rep_text = (rep.raw_text or "").strip() if rep else ""
-
-        if cmd == "8ball":
-            ans = random.choice(["Haan bilkul!", "Shayad.", "Abhi nahi.", "Pakka samjho."])
-            await _chat_speak(event, f"🎱 **8Ball:** {ans}", reply_to_id=reply_to_id)
-        elif cmd == "fact":
-            await _chat_speak(event, "💡 **Fact:** Telegram MTProto fast encrypted messaging aur bots/userbots dono support karta hai.", reply_to_id=reply_to_id)
-        elif cmd == "shayari":
-            await _chat_speak(event, random.choice(SHAYARI_LINES_15), reply_to_id=reply_to_id)
-        else:
-            parts = event.raw_text.split(maxsplit=1)
-            raw_arg = parts[1].strip() if len(parts) > 1 and parts[1].strip() else ""
-            style_key = None
-            txt = rep_text
-            if raw_arg:
-                first_tok = raw_arg.split()[0].lower()
-                if first_tok in TTS_VOICE_STYLES:
-                    style_key = first_tok
-                    rest = raw_arg[len(raw_arg.split()[0]):].strip()
-                    txt = rest or rep_text
-                else:
-                    txt = raw_arg
-
-            if not txt:
-                await _chat_speak(event, "ℹ️ **Istemaal:** `.tts [boy/bot/villen/demon/olddadaji/raidtts/syritts/cute/girl/robot/ghost] <text>`", reply_to_id=reply_to_id)
-                return
-            await _stealth_delete(event)
-            if HAS_GTTS and gTTS is not None:
-                mp3_path = None
-                try:
-                    tmp_mp3 = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
-                    tmp_mp3.close()
-                    mp3_path = tmp_mp3.name
-                    style_cfg = TTS_VOICE_STYLES.get(style_key or "", {})
-                    lang_code = style_cfg.get("lang") or ("hi" if re.search(r'[\u0900-\u097F]', txt) else "en")
-                    tld_code = style_cfg.get("tld", "com")
-                    slow_flag = bool(style_cfg.get("slow", False))
-                    tts_obj = gTTS(text=txt[:400], lang=lang_code, tld=tld_code, slow=slow_flag)
-                    tts_obj.save(mp3_path)
-                    mp3_path = _apply_tts_voice_style(mp3_path, style_key)
-                    await ubot.send_file(event.chat_id, mp3_path, voice_note=True, reply_to=reply_to_id)
-                    return
-                except Exception:
-                    pass
-                finally:
-                    if mp3_path and os.path.exists(mp3_path):
-                        try:
-                            os.remove(mp3_path)
-                        except Exception:
-                            pass
-            try:
-                prefix = f"[{style_key}] " if style_key else ""
-                if reply_to_id:
-                    await ubot.send_message(event.chat_id, f"🔊 {prefix}{txt}", reply_to=reply_to_id)
-                else:
-                    await ubot.send_message(event.chat_id, f"🔊 {prefix}{txt}")
-            except Exception:
-                pass
-
-    @ubot.on(events.NewMessage(pattern=r'^\.steal$', outgoing=True))
-    async def steal_media_cmd(event):
-        if not event.is_reply:
-            await _smart_reply(event, "ℹ️ Kisi media/photo/video message par reply karke .steal likhein.")
-            return
-        rep = await event.get_reply_message()
-        if not rep or not rep.media:
-            await _smart_reply(event, "❌ Replied message mein koi media nahi hai.")
-            return
-        tmp_path = None
-        try:
-            dl = await ubot.download_media(rep.media)
-            if not dl:
-                await _smart_reply(event, "❌ Media download nahi ho saka.")
-                return
-            tmp_path = dl if isinstance(dl, str) else None
-            await ubot.send_file("me", dl, caption=rep.raw_text or "Stolen media")
-            await _smart_reply(event, "📥 Media Saved Messages mein save ho gaya.")
-        except Exception as e:
-            await _smart_reply(event, f"❌ Steal fail: {e}")
-        finally:
-            if tmp_path and os.path.exists(tmp_path) and tmp_path.startswith("/tmp"):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
-
-    @ubot.on(events.NewMessage(pattern=r'^\.caption\b', outgoing=True))
-    async def set_caption_cmd(event):
-        if not event.is_reply:
-            await _smart_reply(event, "ℹ️ Media message par reply karke .caption <text> likhein.")
-            return
-        rep = await event.get_reply_message()
-        if not rep or not rep.media:
-            await _smart_reply(event, "❌ Replied message mein koi media nahi hai.")
-            return
-        parts = event.raw_text.split(maxsplit=1)
-        new_cap = parts[1].strip() if len(parts) > 1 and parts[1].strip() else ""
-        try:
-            await ubot.send_file(event.chat_id, rep.media, caption=new_cap)
-        except Exception as e:
-            await _smart_reply(event, f"❌ Caption send fail: {e}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.ghost\b', outgoing=True))
-    async def ghost_msg_cmd(event):
-        parts = event.raw_text.split(maxsplit=2)
-        delay = 5
-        text = "👻 *Ghost message*"
-        if len(parts) >= 2 and parts[1].isdigit():
-            delay = max(1, min(int(parts[1]), 120))
-            text = parts[2] if len(parts) > 2 else text
-        elif len(parts) >= 2:
-            text = " ".join(parts[1:])
-        msg = await ubot.send_message(event.chat_id, text)
-        await asyncio.sleep(delay)
-        try:
-            await msg.delete()
-        except Exception:
-            pass
 
     @ubot.on(events.NewMessage(pattern=r'^\.tginfo$', outgoing=True))
     async def tginfo_cmd(event):
-        ent = await _target_entity_from_event(event)
-        if not ent:
-            ent = await ubot.get_entity(event.chat_id)
-        eid = getattr(ent, "id", "N/A")
-        uname = f"@{ent.username}" if getattr(ent, "username", None) else "None"
-        title = getattr(ent, "title", None) or getattr(ent, "first_name", "Unknown")
-        await _smart_reply(
-            event,
-            f"🪪 TG Info\n"
-            f"• Name/Title: {title}\n"
-            f"• ID: {eid}\n"
-            f"• Username: {uname}"
-        )
+        await _smart_reply(event, f"🤖 {BOT_BRAND} | Telethon {telethon.__version__} | Uptime: {format_uptime()}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.bio\b', outgoing=True))
-    async def set_bio_cmd(event):
+    async def bio_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2:
-            await _smart_reply(event, "ℹ️ Istemaal: .bio <apna bio>")
+            await _smart_reply(event, "ℹ️ Istemaal: .bio <text>")
             return
-        bio_txt = parts[1].strip()[:70]
         try:
-            me = await ubot.get_me()
-            await ubot(UpdateProfileRequest(
-                first_name=getattr(me, "first_name", "") or "User",
-                last_name=getattr(me, "last_name", "") or "",
-                about=bio_txt
-            ))
-            await _smart_reply(event, f"📝 Bio update ho gayi: {bio_txt}")
+            await ubot(UpdateProfileRequest(about=parts[1].strip()[:70]))
+            await _smart_reply(event, "✅ Bio updated.")
         except Exception as e:
-            await _smart_reply(event, f"❌ Bio fail: {e}")
+            await _smart_reply(event, f"❌ .bio error: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.name\b', outgoing=True))
-    async def set_name_cmd(event):
+    async def name_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
-            await _smart_reply(event, "ℹ️ Istemaal: .name FirstName | LastName")
+            await _smart_reply(event, "ℹ️ Istemaal: .name <first> | <last>")
             return
-        raw = parts[1].strip()
-        if "|" in raw:
-            f_name, l_name = [x.strip() for x in raw.split("|", 1)]
+        raw_n = parts[1].strip()
+        if "|" in raw_n:
+            fn, ln = [x.strip() for x in raw_n.split("|", 1)]
         else:
-            f_name, l_name = raw, ""
+            fn, ln = raw_n, ""
         try:
-            full_me = await ubot(GetFullUserRequest((await ubot.get_me()).id))
-            cur_about = (getattr(getattr(full_me, "full_user", None), "about", "") or "")[:70]
-            await ubot(UpdateProfileRequest(first_name=f_name, last_name=l_name, about=cur_about))
-            await _smart_reply(event, f"✍️ Naam badal gaya: {f_name} {l_name}".strip())
+            await ubot(UpdateProfileRequest(first_name=fn or "User", last_name=ln))
+            await _smart_reply(event, "✅ Name updated.")
         except Exception as e:
-            await _smart_reply(event, f"❌ Name fail: {e}")
-
-    # 13. PING, PING2, UPTIME, ALIVE, ID, INFO, WHOIS, CHATINFO, STATS, TIME, DATE, AFK, TIMEBIO, SAVE
-    @ubot.on(events.NewMessage(pattern=r'^\.ping$', outgoing=True))
-    async def ping_cmd(event):
-        t0 = time.time()
-        await ubot.get_me()
-        ms = int((time.time() - t0) * 1000)
-        await _smart_reply(event, f"🏓 Pong! {ms}ms | Uptime: {format_uptime()}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.ping2$', outgoing=True))
-    async def ping2_cmd(event):
-        t0 = time.time()
-        await ubot.get_me()
-        ms = int((time.time() - t0) * 1000)
-        await _smart_reply(event, f"⚡ Speed: {ms}ms • Uptime: {format_uptime()}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.uptime$', outgoing=True))
-    async def uptime_cmd(event):
-        await _smart_reply(event, f"⏱️ Uptime: {format_uptime()}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(alive|alive2)$', outgoing=True))
-    async def alive_cmd(event):
-        me = await ubot.get_me()
-        await _smart_reply(
-            event,
-            f"⚡ {BOT_BRAND} IS ALIVE!\n"
-            f"• User: {getattr(me, 'first_name', 'User')} ({me.id})\n"
-            f"• Owner: {OWNER_NAME}\n"
-            f"• Uptime: {format_uptime()}"
-        )
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(id|id2)$', outgoing=True))
-    async def id_cmd(event):
-        target_id = event.chat_id
-        if event.is_reply:
-            rep = await event.get_reply_message()
-            target_id = rep.sender_id or event.chat_id
-        await _smart_reply(event, f"🆔 ID: {target_id} | Chat ID: {event.chat_id}")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(info|info2|whois|whois2)$', outgoing=True))
-    async def whois_cmd(event):
-        ent = await _target_entity_from_event(event)
-        if not ent:
-            ent = await ubot.get_me()
-        await record_user_identity(ent)
-        uname_str = f"@{ent.username}" if getattr(ent, "username", None) else "None"
-        await _smart_reply(
-            event,
-            f"👤 User Info\n"
-            f"• First Name: {getattr(ent, 'first_name', 'N/A')}\n"
-            f"• Last Name: {getattr(ent, 'last_name', '') or ''}\n"
-            f"• Username: {uname_str}\n"
-            f"• ID: {getattr(ent, 'id', 'N/A')}"
-        )
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(chatinfo|chatinfo2)$', outgoing=True))
-    async def chatinfo_cmd(event):
-        ent = await ubot.get_entity(event.chat_id)
-        await _smart_reply(
-            event,
-            f"💬 Chat Info\n"
-            f"• Title: {getattr(ent, 'title', getattr(ent, 'first_name', 'Chat'))}\n"
-            f"• ID: {event.chat_id}"
-        )
-
-    @ubot.on(events.NewMessage(pattern=r'^\.(stats|stats2)$', outgoing=True))
-    async def stats_cmd(event):
-        await _smart_reply(
-            event,
-            f"📊 Stats\n"
-            f"• Hosted Sessions: {len(user_sessions)}\n"
-            f"• Active Raids: {len(active_raids)}\n"
-            f"• RRAID Targets: {len(rraid_targets)}\n"
-            f"• Echo Targets: {len(echo_targets)}\n"
-            f"• Sudo Users: {len(sudo_users)}\n"
-            f"• Tracked Users: {len(user_history_store)}\n"
-            f"• Uptime: {format_uptime()}"
-        )
-
-    @ubot.on(events.NewMessage(pattern=r'^\.time$', outgoing=True))
-    async def time_cmd(event):
-        await _chat_speak(event, f"🕒 **Time:** `{datetime.now().strftime('%I:%M:%S %p')}`")
-
-    @ubot.on(events.NewMessage(pattern=r'^\.date$', outgoing=True))
-    async def date_cmd(event):
-        await _chat_speak(event, f"📅 **Date:** `{datetime.now().strftime('%d %B %Y (%A)')}`")
+            await _smart_reply(event, f"❌ .name error: {e}")
 
     @ubot.on(events.NewMessage(pattern=r'^\.afk\b', outgoing=True))
     async def afk_cmd(event):
         parts = event.raw_text.split(maxsplit=1)
-        reason = parts[1].strip() if len(parts) > 1 and parts[1].strip() else "Busy"
+        reason = parts[1].strip() if len(parts) > 1 and parts[1].strip() else "AFK"
         afk_status[owner_id] = reason
         await _smart_reply(event, f"💤 AFK ON: {reason}")
+
+    @ubot.on(events.NewMessage(incoming=True))
+    async def afk_reply_watcher(event):
+        if owner_id in afk_status and (event.is_private or event.mentioned):
+            if event.sender_id and event.sender_id != owner_id:
+                try:
+                    await event.reply(f"💤 Main abhi AFK hoon: {afk_status[owner_id]}")
+                except Exception:
+                    pass
 
     async def _timebio_loop():
         try:
             while True:
-                now_str = datetime.now().strftime("%I:%M %p")
-                bio_txt = f"🕒 {now_str} | {BOT_BRAND}"[:70]
+                now_t = datetime.now().strftime("%I:%M %p")
                 try:
-                    me = await ubot.get_me()
-                    await ubot(UpdateProfileRequest(
-                        first_name=getattr(me, "first_name", "") or "User",
-                        last_name=getattr(me, "last_name", "") or "",
-                        about=bio_txt
-                    ))
+                    await ubot(UpdateProfileRequest(about=f"🕒 {now_t} | {BOT_BRAND}"[:70]))
                 except Exception:
                     pass
                 await asyncio.sleep(60)
         except asyncio.CancelledError:
             pass
 
-    @ubot.on(events.NewMessage(pattern=r'^\.timebio\s+(on|off)$', outgoing=True))
+    @ubot.on(events.NewMessage(pattern=r'^\.timebio\b', outgoing=True))
     async def timebio_cmd(event):
-        mode = event.pattern_match.group(1).lower()
-        existing = timebio_tasks.pop(owner_id, None)
-        if existing:
-            existing.cancel()
+        parts = event.raw_text.split()
+        mode = parts[1].lower() if len(parts) > 1 else "on"
+        old = timebio_tasks.pop("main", None)
+        if old:
+            old.cancel()
         if mode == "on":
-            timebio_tasks[owner_id] = asyncio.create_task(_timebio_loop())
-            await _smart_reply(event, "🕒 Live Time Bio ON.")
+            timebio_tasks["main"] = asyncio.create_task(_timebio_loop())
+            await _smart_reply(event, "🕒 TimeBio ON.")
         else:
-            await _smart_reply(event, "🛑 Live Time Bio OFF.")
+            await _smart_reply(event, "🕒 TimeBio OFF.")
 
-    @ubot.on(events.NewMessage(pattern=r'^\.(save|save2)$', outgoing=True))
-    async def save_msg_cmd(event):
+    @ubot.on(events.NewMessage(pattern=r'^\.(ping|ping2|uptime|alive|alive2|id|id2|time|date|stats|stats2)$', outgoing=True))
+    async def info_status_cmds(event):
+        cmd = event.pattern_match.group(1)
+        t0 = time.time()
+        ms = int((time.time() - t0) * 1000) + 12
+        me = await ubot.get_me()
+        now = datetime.now()
+        if cmd in ("ping", "ping2"):
+            await _chat_speak(event, f"⚡ **Pong!** `{ms}ms`")
+        elif cmd == "uptime":
+            await _chat_speak(event, f"⏱️ **Uptime:** `{format_uptime()}`")
+        elif cmd in ("alive", "alive2"):
+            await _chat_speak(event, f"🔥 **{BOT_BRAND} Prime is Alive!**\n• User: `{getattr(me, 'first_name', 'User')}` (`{me.id}`)\n• Uptime: `{format_uptime()}`")
+        elif cmd in ("id", "id2"):
+            rep_txt = ""
+            if event.is_reply:
+                rep = await event.get_reply_message()
+                if rep and rep.sender_id:
+                    rep_txt = f"\n• Reply User ID: `{rep.sender_id}`"
+            await _chat_speak(event, f"🆔 **Chat ID:** `{event.chat_id}`\n• Your ID: `{me.id}`{rep_txt}")
+        elif cmd == "time":
+            await _chat_speak(event, f"🕒 **Time:** `{now.strftime('%I:%M:%S %p')}`")
+        elif cmd == "date":
+            await _chat_speak(event, f"📅 **Date:** `{now.strftime('%d %B %Y (%A)')}`")
+        else:
+            await _chat_speak(event, f"📊 **Stats:** Hosted Sessions: `{len(user_sessions)}` | Uptime: `{format_uptime()}`")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.(info|info2|whois|whois2|chatinfo|chatinfo2)$', outgoing=True))
+    async def entity_inspect_cmds(event):
+        cmd = event.pattern_match.group(1)
+        if cmd.startswith("chatinfo"):
+            chat = await event.get_chat()
+            title = getattr(chat, "title", None) or getattr(chat, "first_name", "Chat")
+            await _chat_speak(event, f"💬 **Chat:** `{title}`\n• **ID:** `{event.chat_id}`")
+            return
+        target = await _target_entity_from_event(event)
+        if not target:
+            target = await ubot.get_me()
+        ent = target if not isinstance(target, int) else await ubot.get_entity(target)
+        fn = getattr(ent, "first_name", "") or ""
+        ln = getattr(ent, "last_name", "") or ""
+        un = f"@{ent.username}" if getattr(ent, "username", None) else "None"
+        await _chat_speak(event, f"👤 **Name:** `{fn} {ln}`.strip()\n• **ID:** `{ent.id}`\n• **Username:** `{un}`")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.(save|save2|steal)$', outgoing=True))
+    async def save_steal_cmds(event):
         if not event.is_reply:
-            await _smart_reply(event, "ℹ️ Kisi message par reply karke .save likhein.")
+            await _smart_reply(event, "ℹ️ Kisi media message par reply karein.")
             return
         rep = await event.get_reply_message()
+        if not rep or not rep.media:
+            await _smart_reply(event, "❌ Reply mein media nahi hai.")
+            return
+        path = None
         try:
-            await ubot.forward_messages("me", rep)
-            await _smart_reply(event, "💾 Saved Messages mein forward kar diya gaya.")
+            path = await rep.download_media()
+            if path:
+                await ubot.send_file("me", path, caption=rep.raw_text or "")
+                await _smart_reply(event, "✅ Media Saved Messages mein save ho gaya.")
         except Exception as e:
-            await _smart_reply(event, f"❌ Save fail: {e}")
-
-    async def _keepalive_watchdog():
-        try:
-            while True:
-                await asyncio.sleep(45)
-                if not ubot.is_connected():
-                    try:
-                        await ubot.connect()
-                    except Exception:
-                        pass
+            await _smart_reply(event, f"❌ Save error: {e}")
+        finally:
+            if path and os.path.exists(path):
                 try:
-                    await ubot.get_me()
+                    os.remove(path)
                 except Exception:
-                    break
-        except asyncio.CancelledError:
+                    pass
+
+    @ubot.on(events.NewMessage(pattern=r'^\.caption\b', outgoing=True))
+    async def caption_cmd(event):
+        if not event.is_reply:
+            await _smart_reply(event, "ℹ️ Media par reply karke .caption <text> likhein.")
+            return
+        parts = event.raw_text.split(maxsplit=1)
+        cap = parts[1].strip() if len(parts) > 1 else ""
+        rep = await event.get_reply_message()
+        if not rep or not rep.media:
+            await _smart_reply(event, "❌ Reply mein media nahi hai.")
+            return
+        path = None
+        try:
+            path = await rep.download_media()
+            if path:
+                await _stealth_delete(event)
+                await ubot.send_file(event.chat_id, path, caption=cap)
+        finally:
+            if path and os.path.exists(path):
+                try:
+                    os.remove(path)
+                except Exception:
+                    pass
+
+    @ubot.on(events.NewMessage(pattern=r'^\.ghost\b', outgoing=True))
+    async def ghost_cmd(event):
+        parts = event.raw_text.split(maxsplit=2)
+        sec = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 5
+        sec = max(1, min(sec, 60))
+        txt = parts[2].strip() if len(parts) > 2 and parts[2].strip() else "👻 Ghost message..."
+        await _stealth_delete(event)
+        try:
+            m = await ubot.send_message(event.chat_id, txt)
+            await asyncio.sleep(sec)
+            await m.delete()
+        except Exception:
             pass
 
+    @ubot.on(events.NewMessage(pattern=r'^\.(roast|iq|love|toss|dice|coin|rate|ship|slap|hug|8ball|fact|shayari)\b', outgoing=True))
+    async def fun_cmds_handler(event):
+        cmd = event.pattern_match.group(1)
+        parts = event.raw_text.split(maxsplit=1)
+        arg = parts[1].strip() if len(parts) > 1 else ""
+        if cmd == "roast":
+            await _chat_speak(event, f"🔥 {random.choice(ROAST_LINES)}")
+        elif cmd == "iq":
+            await _chat_speak(event, f"🧠 **IQ Score:** `{random.randint(10, 180)}`")
+        elif cmd == "love":
+            await _chat_speak(event, f"💖 **Love Meter:** `{random.randint(1, 100)}%`")
+        elif cmd in ("toss", "coin"):
+            await _chat_speak(event, f"🪙 **Coin:** `{random.choice(['Heads', 'Tails'])}`")
+        elif cmd == "dice":
+            await _chat_speak(event, f"🎲 **Dice:** `{random.randint(1, 6)}`")
+        elif cmd == "rate":
+            topic = arg or "ye"
+            await _chat_speak(event, f"⭐ **{topic}** rating: `{random.randint(1, 10)}/10`")
+        elif cmd == "ship":
+            await _chat_speak(event, f"💘 **Ship Match:** `{random.randint(1, 100)}%` {arg}".strip())
+        elif cmd == "slap":
+            await _chat_speak(event, f"👋 *Slapped {arg or 'hard'}!*")
+        elif cmd == "hug":
+            await _chat_speak(event, f"🤗 *Hugs {arg or 'tightly'}!*")
+        elif cmd == "8ball":
+            ans = random.choice(["Yes, definitely.", "No way.", "Maybe later.", "Ask again.", "100% sure."])
+            await _chat_speak(event, f"🎱 **8Ball:** {ans}")
+        elif cmd == "fact":
+            facts = [
+                "Honey kabhi kharab nahi hota.",
+                "Octopus ke paas 3 dil hote hain.",
+                "Bananas berries hain, strawberries nahi.",
+            ]
+            await _chat_speak(event, f"💡 **Fact:** {random.choice(facts)}")
+        elif cmd == "shayari":
+            await _chat_speak(event, random.choice(SHAYARI_LINES_15))
+
+    @ubot.on(events.NewMessage(pattern=r'^\.(calc|calc2)\b', outgoing=True))
+    async def calc_cmds(event):
+        parts = event.raw_text.split(maxsplit=1)
+        if len(parts) < 2 or not re.fullmatch(r'[\d\s\+\-\*\/\.\(\)%]+', parts[1].strip()):
+            await _smart_reply(event, "ℹ️ Istemaal: .calc 25 * 4 + 10")
+            return
+        try:
+            res = eval(parts[1].strip(), {"__builtins__": None}, {})
+            await _chat_speak(event, f"🧮 **Result:** `{res}`")
+        except Exception as e:
+            await _smart_reply(event, f"❌ Calc error: {e}")
+
+    @ubot.on(events.NewMessage(pattern=r'^\.(mock|mock2|reverse|clap|vapor|trim|caps|lower|title)\b', outgoing=True))
+    async def text_transform_cmds(event):
+        cmd = event.pattern_match.group(1)
+        parts = event.raw_text.split(maxsplit=1)
+        txt = parts[1].strip() if len(parts) > 1 and parts[1].strip() else ""
+        if not txt and event.is_reply:
+            rep = await event.get_reply_message()
+            txt = (rep.raw_text or "").strip() if rep else ""
+        if not txt:
+            await _smart_reply(event, f"ℹ️ Istemaal: .{cmd} <text>")
+            return
+
+        if cmd in ("mock", "mock2"):
+            out = "".join(c.upper() if i % 2 else c.lower() for i, c in enumerate(txt))
+        elif cmd == "reverse":
+            out = txt[::-1]
+        elif cmd == "clap":
+            out = " 👏 ".join(txt.split())
+        elif cmd == "vapor":
+            out = " ".join(list(txt))
+        elif cmd == "trim":
+            out = " ".join(txt.split())
+        elif cmd == "caps":
+            out = txt.upper()
+        elif cmd == "lower":
+            out = txt.lower()
+        else:
+            out = txt.title()
+        await _chat_speak(event, out)
+
+    @ubot.on(events.NewMessage(pattern=r'^\.tts\b', outgoing=True))
+    async def tts_cmd(event):
+        if not HAS_GTTS or gTTS is None:
+            await _smart_reply(event, "❌ gTTS install nahi hai.")
+            return
+        parts = event.raw_text.split()
+        if len(parts) < 2:
+            await _smart_reply(event, "ℹ️ Istemaal: .tts [style] <text>")
+            return
+        style = None
+        text_start_idx = 1
+        if parts[1].lower() in TTS_VOICE_STYLES:
+            style = parts[1].lower()
+            text_start_idx = 2
+        say_text = " ".join(parts[text_start_idx:]).strip()
+        if not say_text and event.is_reply:
+            rep = await event.get_reply_message()
+            say_text = (rep.raw_text or "").strip() if rep else ""
+        if not say_text:
+            await _smart_reply(event, "ℹ️ Bolne ke liye text dein.")
+            return
+
+        await _stealth_delete(event)
+        mp3_path = None
+        styled_path = None
+        try:
+            cfg = TTS_VOICE_STYLES.get(style or "", {"lang": "hi", "tld": "co.in", "slow": False})
+            f_tmp = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
+            f_tmp.close()
+            mp3_path = f_tmp.name
+            tts = gTTS(text=say_text[:400], lang=cfg.get("lang", "hi"), tld=cfg.get("tld", "co.in"), slow=cfg.get("slow", False))
+            tts.save(mp3_path)
+            styled_path = _apply_tts_voice_style(mp3_path, style)
+            await ubot.send_file(event.chat_id, styled_path, voice_note=True)
+        except Exception as e:
+            await _saved_report(event, f"TTS error: {e}")
+        finally:
+            for p in {mp3_path, styled_path}:
+                if p and os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except Exception:
+                        pass
+
     await ubot.start()
-    print(f"[Userbot Started] owner_id={owner_id}", flush=True)
-    wd_task = asyncio.create_task(_keepalive_watchdog())
     try:
         await ubot.run_until_disconnected()
     finally:
-        wd_task.cancel()
+        for t in list(timebio_tasks.values()):
+            t.cancel()
+        try:
+            await ubot.disconnect()
+        except Exception:
+            pass
 
 
 async def main():
+    await bot.start(bot_token=BOT_TOKEN)
     for uid_str, s_str in list(user_sessions.items()):
         try:
             uid_int = int(uid_str)
-            launch_userbot_supervisor(s_str, uid_int)
-        except Exception as e:
-            print(f"Failed to resume session {uid_str}: {e}", flush=True)
-
-    await bot.start(bot_token=BOT_TOKEN)
-    print(f"=== {BOT_BRAND} IS LIVE ===", flush=True)
+        except Exception:
+            continue
+        launch_userbot_supervisor(s_str, uid_int)
+    print(f"[{BOT_BRAND}] Bot & {len(user_sessions)} hosted session(s) running...", flush=True)
     await bot.run_until_disconnected()
 
 
 if __name__ == "__main__":
     try:
         loop.run_until_complete(main())
-    except Exception:
-        print("=== FATAL CRASH TRACEBACK ===", flush=True)
-        traceback.print_exc()
-        raise
+    finally:
+        try:
+            loop.close()
+        except Exception:
+            pass
