@@ -5,6 +5,7 @@ import time
 import asyncio
 import random
 import re
+import shutil
 import threading
 import tempfile
 from datetime import datetime
@@ -57,6 +58,8 @@ try:
 except ImportError:
     AudioSegment = None
     HAS_PYDUB = False
+
+HAS_FFMPEG = bool(shutil.which("ffmpeg"))
 
 from telethon import TelegramClient, events, Button
 from telethon.sessions import StringSession
@@ -154,6 +157,7 @@ HELP_CATEGORIES = {
         "💀 **HACK & ANIMATION**\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "• `.animation` — Full animation menu\n"
+        "• `.myanim` — Custom frame animation\n"
         "• `.netghost` • `.rootkit` • `.cryptohack` • `.zeroday` *(50s)*\n"
         "• `.hack` • `.matrix` • `.scan` • `.loading` • `.boom` • `.fbi` • `.fuck`\n"
         "• `.dino` • `.santet` • `.gabut` • `.brain` • `.tembak` • `.helikopter` • `.pat` • `.kiss`\n"
@@ -171,8 +175,8 @@ HELP_CATEGORIES = {
     "autopin": (
         "📌 **AUTOPIN, CLONE & HOSTING**\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        "• `.autopin on <id>` • `.autopin off <id>`\n"
-        "• `.dmautopin on <t>` • `.dmautopin off <t>`\n"
+        "• `.autopin on <id>` • `.autopin off <id>` *(Pins your own messages)*\n"
+        "• `.dmautopin on <t>` • `.dmautopin off <t>` *(Pins your own messages)*\n"
         "• `.clone <target>` • `.rmclone` • `.nc <name>` • `.setpic`\n"
         "• `.addsudo` • `.rmsudo` • `.sudolist` *(Owner Only)*\n"
         "• `/start` • `/login` • `/welcome [text]`\n"
@@ -255,7 +259,7 @@ NEW_SCREENSHOT_LINES_NO_TCS = [
     "YE BAAP KA STORE TERI MMAA KE BH0SDE PE APPLE7",
     "TERI BEHE2 KI CHUT MEIN GRAND PRIX RACE YYE BAAP KI SPEED4",
     "YE BAAP KI CAFE TE2I MAA KI CHUT PPE STARBUCKS4",
-    "YE BAAP TERI MAA KI CHUT MEI2 ROCKET LAUNCH KA2KE SPACE BHEJ DETA HAI",
+    "TERI MAA KI CHUT MEI2 ROCKET LAUNCH KA2KE SPACE BHEJ DETA HAI",
     "TERI BEHEN KKE BHOSDE MEIN YE BAAP DISCO LIGHT LAGA KE PA2TY KARTA HAI",
     "YE BAAAP TERI MAA KI CHUT PE SCHOOL KHOL KEE SABKO PADHATA HAI",
     "TERI BEEHEN KI CHUT MEIN YE BAAP SWIMMING POOL BANA KE 7AIRTA HAI",
@@ -265,7 +269,7 @@ NEW_SCREENSHOT_LINES_NO_TCS = [
     "TERI BEHEN KE BHOSDE M3IN YE BAAP GARDEN BANA K3 PHOOL LAGATA HAI9",
     "YE BAAP TERI MAA KI CHUTT PE MALL B4NA KE SHOPPING KARTA HAI4",
     "TERI BBEHEN KI CHUT MEIN YE BAAP HOTEL KHOL KE BUSIN3SS CHALATA HAI",
-    "YE BAAP TERI MAA KE BHOSDE MEIN T3MPLE B4NA KE POOJA KARTA HAI3",
+    "TERI BAAP TERI MAA KE BHOSDE MEIN T3MPLE B4NA KE POOJA KARTA HAI3",
     "TERI BEHENN KI CHUT MEIN YE BAAP KA LUND ITNA BADA HAI KI POORA CITY ANDAR Aa JAYE",
     "YE BAAP TERII MAA KE BHOSDE M3IN FACTORY CHALA KE CAR BANATA HAI1",
     "TERI BEHEN KI CHUT PE YE BAAP MALLL BANA KE SAB KUUCH BECHTA HAI",
@@ -359,7 +363,6 @@ NEW_SCREENSHOT_LINES_NO_TCS = [
     "YE BAAP TERI MAA KO RA2DI MARKET ME1N 8EECCH4",
 ]
 
-# #TCS RAID LINES FOR .tcschud (INCLUDES ALL 10 NEW SCREENSHOTS WITH #TCS PREFIX)
 TCS_CHUD_RAIDS = [f"#TCS {line}" for line in NEW_SCREENSHOT_LINES_NO_TCS] + [
     "#tcs TERE MAUSI KE BOSHDE ME CHAPPAL RAKH DIYA 💀🔥",
     "#tcs TERII MUMMY KO PREMIUM RANDII BANAUNGA 😈💣",
@@ -461,7 +464,6 @@ TCS_CHUD_RAIDS = [f"#TCS {line}" for line in NEW_SCREENSHOT_LINES_NO_TCS] + [
     "#tcs YE BAAP TERI BHEN KI GAND KA SHER 🔥💣",
 ]
 
-# .tmkcchud RAID LINES (PRESERVED + ALL NEW SCREENSHOTS WITHOUT #TCS + tmkc_lines.txt SUPPORT)
 TMKC_CHUD_RAIDS = [
     "AAAJA TERI DIDI KA R4NDD1 2ONARONNA KHATM KAAR DO",
     "SUN TAARI MUMMY K4 BHO5SAADDA NILAM HUA KI NHI YAR",
@@ -535,7 +537,6 @@ def load_tmkc_lines():
     return lines_out
 
 
-# 15-15 UNIQUE LINES FOR GOOD MORNING, GOOD NIGHT & SHAYARI
 GM_LINES_15 = [
     "☀️ **Good Morning!** Nayi subah, nayi umeed aur poori energy ke saath din ki shuruat karo.",
     "🌅 **Subah Bakhair!** Suraj ki pehli kiran aapke din ko khushiyon aur kaamyabi se bhar de.",
@@ -590,7 +591,6 @@ SHAYARI_LINES_15 = [
     "🌠 **Shayari:**\n*Sapne wo nahi jo neend mein aate hain,*\n*Sapne wo hain jo humein sone nahi dete.*",
 ]
 
-# ONE-WORD & TUKDA HEAVY GAALI DATABASE (.oneraid ke liye tukda lines)
 TUKDA_RAIDS = [
     "CHAMAR HIJDE KE BACCHE TERI MAA JINDA KARR",
     "TERI MAUSI CHODU KYA RE",
@@ -789,7 +789,6 @@ ROAST_LINES = [
 
 RAID_EMOJIS = ["💀", "🔥", "🤡", "⚡", "😈", "💣", "🧨", "👁️"]
 
-# Expanding dynamically to 1000+ heavy raid variants
 GAALIS = []
 modifiers = ["VALA", "SALE", "KAMINEY", "BHADWE", "MADARCHOD", "GAANDU", "CHUTIYE", "HARAMKHOR", "KAMJAT", "CHHINAR"]
 for g in RAW_BASE_GAALIS:
@@ -963,25 +962,25 @@ def format_faraid(text):
     return "".join(res)
 
 
-# TTS STYLE PRESETS
+# TTS STYLE PRESETS (DEEP MALE/VILLAIN/DEMON PITCH + FFMPEG GUARD)
 TTS_VOICE_STYLES = {
-    "boy": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -1.5, "speed": 1.02},
-    "bot": {"lang": "en", "tld": "com", "slow": False, "pitch_semitones": -2.5, "speed": 1.05},
-    "villen": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -4.0, "speed": 0.94},
-    "villain": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -4.0, "speed": 0.94},
-    "demon": {"lang": "en", "tld": "com", "slow": True, "pitch_semitones": -5.5, "speed": 0.86},
-    "olddadaji": {"lang": "hi", "tld": "co.in", "slow": True, "pitch_semitones": -3.0, "speed": 0.85},
-    "raidtts": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": 1.5, "speed": 1.18},
-    "syritts": {"lang": "en", "tld": "co.uk", "slow": False, "pitch_semitones": 2.0, "speed": 1.03},
-    "cute": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": 3.5, "speed": 1.08},
+    "boy": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -7.5, "speed": 0.95},
+    "bot": {"lang": "en", "tld": "com", "slow": False, "pitch_semitones": -6.0, "speed": 1.02},
+    "villen": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -8.0, "speed": 0.90},
+    "villain": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -8.0, "speed": 0.90},
+    "demon": {"lang": "en", "tld": "com", "slow": True, "pitch_semitones": -9.0, "speed": 0.84},
+    "olddadaji": {"lang": "hi", "tld": "co.in", "slow": True, "pitch_semitones": -6.5, "speed": 0.84},
+    "raidtts": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": -6.5, "speed": 1.12},
+    "syritts": {"lang": "en", "tld": "co.uk", "slow": False, "pitch_semitones": 2.5, "speed": 1.03},
+    "cute": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": 4.5, "speed": 1.08},
     "girl": {"lang": "hi", "tld": "co.in", "slow": False, "pitch_semitones": 3.0, "speed": 1.04},
-    "robot": {"lang": "en", "tld": "com", "slow": False, "pitch_semitones": -3.5, "speed": 1.12},
-    "ghost": {"lang": "en", "tld": "co.uk", "slow": True, "pitch_semitones": -6.0, "speed": 0.82},
+    "robot": {"lang": "en", "tld": "com", "slow": False, "pitch_semitones": -5.5, "speed": 1.05},
+    "ghost": {"lang": "en", "tld": "co.uk", "slow": True, "pitch_semitones": -7.5, "speed": 0.82},
 }
 
 
 def _apply_tts_voice_style(mp3_path: str, style_key: str | None) -> str:
-    if not style_key or not HAS_PYDUB or AudioSegment is None:
+    if not style_key or not HAS_PYDUB or not HAS_FFMPEG or AudioSegment is None:
         return mp3_path
     cfg = TTS_VOICE_STYLES.get(style_key.lower())
     if not cfg:
@@ -990,10 +989,10 @@ def _apply_tts_voice_style(mp3_path: str, style_key: str | None) -> str:
         seg = AudioSegment.from_file(mp3_path)
         octaves = cfg.get("pitch_semitones", 0.0) / 12.0
         speed = cfg.get("speed", 1.0)
-        new_rate = int(seg.frame_rate * (2.0 ** octaves))
+        new_rate = max(8000, int(seg.frame_rate * (2.0 ** octaves)))
         shifted = seg._spawn(seg.raw_data, overrides={"frame_rate": new_rate}).set_frame_rate(seg.frame_rate)
         if abs(speed - 1.0) > 0.02:
-            rate2 = int(shifted.frame_rate * speed)
+            rate2 = max(8000, int(shifted.frame_rate * speed))
             shifted = shifted._spawn(shifted.raw_data, overrides={"frame_rate": rate2}).set_frame_rate(shifted.frame_rate)
         out_f = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
         out_f.close()
@@ -1011,27 +1010,27 @@ def _apply_tts_voice_style(mp3_path: str, style_key: str | None) -> str:
 # IN-MEMORY STATES
 user_sessions = load_saved_sessions()
 active_logins = set()
-active_session_runners = {}  # owner_id: asyncio.Task
-active_raids = set()         # (owner_id, chat_id)
-active_raid_tasks = {}       # (owner_id, chat_id): asyncio.Task
-rraid_targets = set()        # (owner_id, chat_id, user_id)
-echo_targets = set()         # (owner_id, chat_id, user_id)
-clone_backups = {}           # owner_id: dict
-self_reacts = {}             # (owner_id, chat_id): emoji
-user_react_targets = {}      # (owner_id, chat_id): set of user_ids
-all_reacts = {}              # (owner_id, chat_id): [emojis]
-chat_welcomes = {}           # (owner_id, chat_id): {'text': str, 'media': file}
-dm_block_enabled = {}        # owner_id: bool
-dm_welcome_enabled = {}      # owner_id: bool
-dm_welcomed_users = {}       # owner_id: set of user_ids
-dm_msg_counts = {}           # owner_id: {sender_id: int}
-dm_muted_users = {}          # owner_id: set of user_ids
-afk_status = {}              # owner_id: str (reason)
-autopin_chats = set()        # (owner_id, chat_id)
-dm_autopin_targets = set()   # (owner_id, user_id)
-interval_30m_tasks = {}      # (owner_id, chat_id): asyncio.Task
+active_session_runners = {}
+active_raids = set()
+active_raid_tasks = {}
+rraid_targets = set()
+echo_targets = set()
+clone_backups = {}
+self_reacts = {}
+user_react_targets = {}
+all_reacts = {}
+chat_welcomes = {}
+dm_block_enabled = {}
+dm_welcome_enabled = {}
+dm_welcomed_users = {}
+dm_msg_counts = {}
+dm_muted_users = {}
+afk_status = {}
+autopin_chats = set()
+dm_autopin_targets = set()
+interval_30m_tasks = {}
 
-# INITIALIZE LOOP & BOT CLIENT (LOCK-FREE STRINGSESSION + AUTO RECONNECT)
+# INITIALIZE LOOP & BOT CLIENT
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
 bot = TelegramClient(
@@ -1046,7 +1045,6 @@ bot = TelegramClient(
 
 
 def launch_userbot_supervisor(session_string: str, owner_id: int):
-    """Ek hi owner ke liye duplicate supervisor nahi chalne deta aur crash/disconnect par auto-restart karta hai."""
     existing = active_session_runners.get(owner_id)
     if existing and not existing.done():
         return existing
@@ -1528,10 +1526,7 @@ async def host_login_cb(event):
         )
     finally:
         active_logins.discard(sender_id)
-
-
-# DYNAMIC USERBOT SESSION RUNNER (DIRECT FUN/TTS IN CHAT + STEALTH SAVED LOGS + WATCHDOG)
-async def start_userbot_session(session_string, owner_id):
+        async def start_userbot_session(session_string, owner_id):
     ubot = TelegramClient(
         StringSession(session_string),
         API_ID,
@@ -1547,18 +1542,21 @@ async def start_userbot_session(session_string, owner_id):
     timebio_tasks = {}
     chup_muted_users = set()
 
+    custom_anim_frames = [
+        (0.4, "```\n---.[◉].---\n```"),
+        (0.45, "```\n===.[◉].===\n```"),
+    ]
+
     def _rkey(chat_id):
         return (owner_id, chat_id)
 
     async def _stealth_delete(event):
-        """DM ya GC mein chalayi gayi command ka message turant delete karta hai."""
         try:
             await event.delete()
         except Exception:
             pass
 
     async def _saved_report(event, text):
-        """Admin/system/raid status/logs ko Saved Messages ('me') mein monospace box mein bhejta hai."""
         clean_txt = str(text).replace("```", "").strip()
         scope_label = f"DM (`{event.chat_id}`)" if event.is_private else f"GC (`{event.chat_id}`)"
         formatted = f"🛡️ **{scope_label}:**\n```{clean_txt}```"
@@ -1568,13 +1566,11 @@ async def start_userbot_session(session_string, owner_id):
             pass
 
     async def _smart_reply(event, text, delete_cmd=True):
-        """Admin/raid/control/status ke liye command delete karke Saved Messages mein report bhejta hai."""
         if delete_cmd:
             await _stealth_delete(event)
         await _saved_report(event, text)
 
     async def _chat_speak(event, text, reply_to_id=None):
-        """Fun, social, text-transform, time/date aur TTS commands ke liye usi DM ya GC mein seedha bolta hai."""
         await _stealth_delete(event)
         try:
             if reply_to_id:
@@ -1590,7 +1586,6 @@ async def start_userbot_session(session_string, owner_id):
         except Exception:
             pass
 
-    # GLOBAL OUTGOING COMMAND STEALTH CLEANER (SABSE PEHLE CHALEGA)
     @ubot.on(events.NewMessage(outgoing=True))
     async def global_stealth_command_cleaner(event):
         raw = (event.raw_text or "").strip()
@@ -1700,7 +1695,6 @@ async def start_userbot_session(session_string, owner_id):
         items = "\n".join(f"• {uid}" for uid in sorted(sudo_users))
         await _smart_reply(event, f"🛡️ Sudo Users ({len(sudo_users)}):\n{items}")
 
-    # BACKGROUND NAME & USERNAME WATCHER
     @ubot.on(events.UserUpdate)
     async def user_update_history_watcher(event):
         try:
@@ -1719,7 +1713,6 @@ async def start_userbot_session(session_string, owner_id):
         except Exception:
             pass
 
-    # WELCOME FEATURE: SET WELCOME WITH PIC & TEXT
     @ubot.on(events.NewMessage(outgoing=True, pattern=r'^\/welcome'))
     async def set_welcome_handler(event):
         w_key = _rkey(event.chat_id)
@@ -1741,7 +1734,6 @@ async def start_userbot_session(session_string, owner_id):
         else:
             await _smart_reply(event, "ℹ️ Istemaal: Photo ke saath /welcome [text] bhejein ya photo par reply karein.")
 
-    # WELCOME TRIGGER ON NEW MEMBER
     @ubot.on(events.ChatAction)
     async def welcome_new_member(event):
         if event.user_joined or event.user_added:
@@ -1756,7 +1748,6 @@ async def start_userbot_session(session_string, owner_id):
                 except Exception:
                     pass
 
-    # 1. AUTO-REACT (A): Self Messages Auto-React
     @ubot.on(events.NewMessage(pattern=r'^\.ar\b', outgoing=True))
     async def ar_command(event):
         args = event.raw_text.split(maxsplit=1)
@@ -1777,7 +1768,6 @@ async def start_userbot_session(session_string, owner_id):
         else:
             await _smart_reply(event, "ℹ️ Yahan Self Auto-React chalu nahi hai.")
 
-    # 2. AUTO-REACT (B): Target User Auto-React with '🔥'
     @ubot.on(events.NewMessage(incoming=True))
     async def uar_incoming_handler(event):
         r_key = _rkey(event.chat_id)
@@ -1820,7 +1810,6 @@ async def start_userbot_session(session_string, owner_id):
         else:
             await _smart_reply(event, "ℹ️ Is chat mein koi User Auto-React chalu nahi hai.")
 
-    # 3. AUTO-REACT (C): All Messages Auto-React with selected reactions
     @ubot.on(events.NewMessage(incoming=True))
     async def rar_incoming_handler(event):
         r_key = _rkey(event.chat_id)
@@ -1848,7 +1837,6 @@ async def start_userbot_session(session_string, owner_id):
         else:
             await _smart_reply(event, "ℹ️ Is chat mein All-Message Auto-React chalu nahi hai.")
 
-    # 4. REPLY RAID (.rraid / .drraid) & MIRROR ECHO (.echo / .decho)
     @ubot.on(events.NewMessage(pattern=r'^\.rraid$', outgoing=True))
     async def rraid_start_cmd(event):
         if not event.is_reply:
@@ -1920,7 +1908,6 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 pass
 
-    # 4A. OWNER + SUDO ONLY .tcschud RAID (MAX LIMIT 500)
     async def _tcschud_worker(r_key, target_chat, reply_to_id, mention_tag, count):
         try:
             for _ in range(count):
@@ -1958,7 +1945,6 @@ async def start_userbot_session(session_string, owner_id):
         task = asyncio.create_task(_tcschud_worker(r_key, event.chat_id, reply_to_id, mention_tag, count))
         active_raid_tasks[r_key] = task
 
-    # 4AA. ALL HOSTED SESSIONS .tmkcchud RAID (MAX LIMIT 800)
     async def _tmkcchud_worker(r_key, target_chat, reply_to_id, mention_tag, count):
         try:
             pool = load_tmkc_lines() or ["Line 1", "Line 2"]
@@ -1995,7 +1981,6 @@ async def start_userbot_session(session_string, owner_id):
         task = asyncio.create_task(_tmkcchud_worker(r_key, event.chat_id, reply_to_id, mention_tag, count))
         active_raid_tasks[r_key] = task
 
-    # 4B. REPLY-TO-TAG HINDI ROAST (.hiraid [count]) & EMOJI RAID (.emjraid [count])
     async def _hiraid_worker(r_key, target_chat, reply_to_id, mention_tag, count):
         try:
             for _ in range(count):
@@ -2066,7 +2051,6 @@ async def start_userbot_session(session_string, owner_id):
         task = asyncio.create_task(_emjraid_worker(r_key, event.chat_id, reply_to_id, mention_tag, count))
         active_raid_tasks[r_key] = task
 
-    # 5. SPAM / FASTSPAM / FLOOD / SLOWSPAM / REVSPAM (LIMIT 300)
     async def _spam_worker(r_key, target_chat, count, text, delay, reverse_text=False, reply_to_id=None, mention_tag=None):
         try:
             base_payload = text[::-1] if reverse_text else text
@@ -2120,7 +2104,6 @@ async def start_userbot_session(session_string, owner_id):
         ))
         active_raid_tasks[r_key] = task
 
-    # 6. RAID & ONERAID (.raid / .oneraid — LIMIT 300)
     async def _basic_raid_worker(r_key, target_chat, reply_to, mention_tag, count, single_only=False):
         try:
             for _ in range(count):
@@ -2158,7 +2141,6 @@ async def start_userbot_session(session_string, owner_id):
         ))
         active_raid_tasks[r_key] = task
 
-    # 7. LANGUAGE RAIDS (.engraid / .praid / .braid — LIMIT 300)
     async def _multi_lang_raid_worker(r_key, target_chat, reply_to, mention_tag, count, pool):
         try:
             for _ in range(count):
@@ -2201,7 +2183,6 @@ async def start_userbot_session(session_string, owner_id):
         task = asyncio.create_task(_multi_lang_raid_worker(r_key, event.chat_id, reply_to_id, mention_tag, count, pool))
         active_raid_tasks[r_key] = task
 
-    # 8. STYLED, TAG & SPECIAL RAIDS
     def _build_raid_payload(mode, event, custom_text=None):
         if custom_text:
             return custom_text
@@ -2458,7 +2439,7 @@ async def start_userbot_session(session_string, owner_id):
             except Exception:
                 pass
 
-    # 9. HACK & ANIMATION (50s HACKS + ANIMATION SUITE INCLUDED)
+    # 9. HACK & ANIMATION
     async def _run_50s_hack(event, title, stages):
         try:
             msg = await ubot.send_message(event.chat_id, f"⚡ **{title} INITIATED (50s)...**")
@@ -2502,11 +2483,28 @@ async def start_userbot_session(session_string, owner_id):
         }
         await _run_50s_hack(event, cmd, pools[cmd])
 
+    @ubot.on(events.NewMessage(pattern=r'^\.myanim$', outgoing=True))
+    async def myanim_handler(event):
+        if not custom_anim_frames:
+            return
+        try:
+            msg = await ubot.send_message(event.chat_id, custom_anim_frames[0][1])
+        except Exception:
+            return
+        for delay, fr in custom_anim_frames[1:]:
+            await asyncio.sleep(max(0.1, float(delay)))
+            try:
+                await msg.edit(fr)
+            except FloodWaitError as f:
+                await asyncio.sleep(f.seconds + 0.5)
+            except Exception:
+                pass
+
     @ubot.on(events.NewMessage(pattern=r'^\.animation$', outgoing=True))
     async def animation_menu_cmd(event):
         menu_txt = (
             "🎬 **KASHYAP ANIMATION MENU**\n"
-            "• `.hack` • `.matrix` • `.scan` • `.loading` • `.boom` • `.fbi` • `.fuck`\n"
+            "• `.myanim` • `.hack` • `.matrix` • `.scan` • `.loading` • `.boom` • `.fbi` • `.fuck`\n"
             "• `.dino` • `.santet` • `.gabut` • `.brain` • `.tembak` • `.helikopter` • `.pat` • `.kiss`\n"
             "• `.kontol` • `.penis` • `.bundir` • `.y` • `.awk` • `.nah` • `.ajg` • `.babi`\n"
             "• `.bruteforce [1-50]` • `.packetflood [1-50]` • `.sysbreach [1-50]` • `.pulse [1-50]` • `.countanim [1-50]` • `.glitch [1-50]` • `.type [text]`"
@@ -2610,7 +2608,7 @@ async def start_userbot_session(session_string, owner_id):
         except Exception:
             pass
 
-    # 10. GROUP, ADMIN, CLONE, RENAME/PIC, KICKME, DELME, FWD & AUTOPIN
+    # 10. GROUP, ADMIN, CLONE, RENAME/PIC, KICKME, DELME, FWD & FIXED AUTOPIN
     @ubot.on(events.NewMessage(pattern=r'^\.(ban|unban|kick|mute|unmute)\b', outgoing=True))
     async def admin_mod_handler(event):
         cmd = event.pattern_match.group(1)
@@ -2863,7 +2861,7 @@ async def start_userbot_session(session_string, owner_id):
         cid = int(parts[2]) if len(parts) > 2 and parts[2].lstrip("-").isdigit() else event.chat_id
         if mode == "on":
             autopin_chats.add(_rkey(cid))
-            await _smart_reply(event, f"📌 AutoPin ON ({cid}).")
+            await _smart_reply(event, f"📌 AutoPin ON ({cid}) — sirf aapke apne messages pin honge.")
         elif mode == "off":
             autopin_chats.discard(_rkey(cid))
             await _smart_reply(event, f"📍 AutoPin OFF ({cid}).")
@@ -2883,14 +2881,17 @@ async def start_userbot_session(session_string, owner_id):
             return
         if mode == "on":
             dm_autopin_targets.add(_rkey(tid))
-            await _smart_reply(event, f"📌 DM AutoPin ON ({tid}).")
+            await _smart_reply(event, f"📌 DM AutoPin ON ({tid}) — sirf aapke apne messages pin honge.")
         elif mode == "off":
             dm_autopin_targets.discard(_rkey(tid))
             await _smart_reply(event, f"📍 DM AutoPin OFF ({tid}).")
 
-    @ubot.on(events.NewMessage(incoming=True))
-    async def autopin_incoming_watcher(event):
-        if _rkey(event.chat_id) in autopin_chats or (event.is_private and _rkey(event.sender_id) in dm_autopin_targets):
+    @ubot.on(events.NewMessage(outgoing=True))
+    async def autopin_outgoing_watcher(event):
+        raw = (event.raw_text or "").strip()
+        if raw.startswith(".") or raw.lower().startswith("/welcome"):
+            return
+        if _rkey(event.chat_id) in autopin_chats or (event.is_private and _rkey(event.chat_id) in dm_autopin_targets):
             try:
                 await ubot.pin_message(event.chat_id, event.id, notify=False)
             except Exception:
@@ -3106,7 +3107,7 @@ async def start_userbot_session(session_string, owner_id):
     async def ubot_help_cmd(event):
         await _smart_reply(event, STATIC_COMMANDS_TEXT[:3950])
 
-    # 12. FUN, TEXT, TTS & EXTRA UTILITIES (DM & GC MEIN SEEDHA BOLEGA)
+    # 12. FUN, TEXT, TTS & EXTRA UTILITIES
     @ubot.on(events.NewMessage(pattern=r'^\.(history|nh)\b', outgoing=True))
     async def user_history_cmd(event):
         target = await _target_entity_from_event(event)
@@ -3557,7 +3558,6 @@ async def start_userbot_session(session_string, owner_id):
         except Exception as e:
             await _smart_reply(event, f"❌ Save fail: {e}")
 
-    # KEEP-ALIVE WATCHDOG (SESSION BEECH MEIN BAND HONE SE ROKNE KE LIYE)
     async def _keepalive_watchdog():
         try:
             while True:
