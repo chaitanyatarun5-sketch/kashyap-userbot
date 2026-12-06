@@ -8,8 +8,12 @@ import re
 import shutil
 import threading
 import tempfile
+import traceback
+import warnings
 from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
+
+warnings.filterwarnings("ignore", category=SyntaxWarning)
 
 
 class H(BaseHTTPRequestHandler):
@@ -33,6 +37,9 @@ def run_web():
         server.serve_forever()
     except OSError as e:
         print(f"[HTTP Health Warning] port={port}: {e}", flush=True)
+    except Exception:
+        print("[HTTP Health Error]", flush=True)
+        traceback.print_exc()
 
 
 threading.Thread(target=run_web, daemon=True).start()
@@ -292,7 +299,7 @@ NEW_SCREENSHOT_LINES_NO_TCS = [
     "TERI BEHEN KII CHUT MEIN YE BAAP BOWLING ALLEY BANA KE GAME KHELATA HA1",
     "YE BAAP TERI MAA KEE BHOSDE MEIN SKATING RINK B4NA KE SKATE KARATA HAI1",
     "TERI BEHEN KI CHUT PE YE BAAP GOLF COUUUR5E BANA KE GOLF KHELATA HAI",
-    "YE BAAP TERI MAA KI CHUT MEIN TENNIS COURT BAN4 KKE TENNIS KHELATA HAI7",
+    "TERI BEAP TERI MAA KI CHUT MEIN TENNIS COURT BAN4 KKE TENNIS KHELATA HAI7",
     "TERI BEHEN KE BHOSDDE MEIN YE BAAP BASKETBALL COURT BANAA KE BASKETBALL KHELATA HAI",
     "YE BAAP TERI MAA KO CH0D KAR UUSKI GAAND PHAD DETA HAI",
     "YE BAAP TERI MAA KI CHUT MEIN BHOSDAA BANAKAR RAKHAA HAI2",
@@ -1074,6 +1081,7 @@ async def _supervised_userbot_runner(session_string: str, owner_id: int):
             break
         except Exception as e:
             print(f"[Userbot Supervisor Restart] owner_id={owner_id} err={e}", flush=True)
+            traceback.print_exc()
         await asyncio.sleep(backoff)
         backoff = min(backoff * 2, 30)
 
@@ -1533,7 +1541,8 @@ async def host_login_cb(event):
             "┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
         )
     finally:
-        active_logins.discard(sender_id)async def start_userbot_session(session_string, owner_id):
+        active_logins.discard(sender_id)
+        async def start_userbot_session(session_string, owner_id):
     ubot = TelegramClient(
         StringSession(session_string),
         API_ID,
@@ -3604,4 +3613,9 @@ async def main():
 
 
 if __name__ == "__main__":
-    loop.run_until_complete(main())
+    try:
+        loop.run_until_complete(main())
+    except Exception:
+        print("=== FATAL CRASH TRACEBACK ===", flush=True)
+        traceback.print_exc()
+        raise
