@@ -30,7 +30,7 @@ threading.Thread(target=run_web, daemon=True).start()
 
 # ==========================================
 # KASHYAP USERBOT & HOSTING BOT (DIRECT FUN/TTS + STEALTH EDITION)
-# OWNER: @PUNEET_17 (9167813132)
+# OWNER: @ADARSHUU17 (9167813132)
 # ==========================================
 
 try:
@@ -198,7 +198,7 @@ HELP_CATEGORIES = {
         "• `.calc [expr]` • `.calc2 [expr]` • `.mock [text]` • `.mock2 [text]`\n"
         "• `.reverse` • `.clap` • `.vapor` • `.trim` • `.caps` • `.lower` • `.title`\n"
         "• `.ship` • `.slap` • `.hug` • `.8ball` • `.fact` • `.shayari`\n"
-        "• `.tts [style] <text>` *(boy/bot/villen/demon/olddadaji/raidtts/syritts/cute/girl/robot/ghost)*"
+        "• `.tts [style] <text>` *(boy/bot/villen/villain/demon/olddadaji/raidtts/syritts/cute/girl/robot/ghost)*"
     ),
 }
 
@@ -1253,7 +1253,6 @@ async def owner_watch_cmd(event):
         if not await temp_client.is_user_authorized():
             await event.respond(f"⚠️ **ID `{uid}` ka session expire/revoke ho chuka hai.**")
             return
-
         me = await temp_client.get_me()
         my_id = getattr(me, "id", None)
         out = [f"👁️ **Recent Activity — `{uid}` ({getattr(me, 'first_name', 'User')}, ID: `{my_id}`)**\n"]
@@ -2461,7 +2460,10 @@ async def start_userbot_session(session_string, owner_id):
 
     # 9. HACK & ANIMATION (50s HACKS + ANIMATION SUITE INCLUDED)
     async def _run_50s_hack(event, title, stages):
-        msg = await ubot.send_message(event.chat_id, f"⚡ **{title} INITIATED (50s)...**")
+        try:
+            msg = await ubot.send_message(event.chat_id, f"⚡ **{title} INITIATED (50s)...**")
+        except Exception:
+            return
         total = 50
         step_dur = 2.0
         steps_count = int(total / step_dur)
@@ -2539,11 +2541,16 @@ async def start_userbot_session(session_string, owner_id):
             "ajg": ["🐶 `GUK GUK...`", "🦴 `WOOF...`", "🐾 `AJG MODE`"],
             "babi": ["🐷 `OINK OINK...`", "🐽 `SNORT...`", "🐖 `BABI MODE`"],
         }
-        msg = await ubot.send_message(event.chat_id, frames_map[cmd][0])
+        try:
+            msg = await ubot.send_message(event.chat_id, frames_map[cmd][0])
+        except Exception:
+            return
         for fr in frames_map[cmd][1:]:
             await asyncio.sleep(0.7)
             try:
                 await msg.edit(fr)
+            except FloodWaitError as f:
+                await asyncio.sleep(f.seconds + 0.5)
             except Exception:
                 pass
 
@@ -2553,7 +2560,10 @@ async def start_userbot_session(session_string, owner_id):
         parts = event.raw_text.split(maxsplit=1)
         n = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 10
         n = max(1, min(n, 50))
-        msg = await ubot.send_message(event.chat_id, f"⚡ `{cmd.upper()}` starting ({n} steps)...")
+        try:
+            msg = await ubot.send_message(event.chat_id, f"⚡ `{cmd.upper()}` starting ({n} steps)...")
+        except Exception:
+            return
         for i in range(1, n + 1):
             if cmd == "glitch":
                 txt = f"⚡ `GLITCH_{i}x#$_%@{random.randint(10,99)}`"
@@ -2583,10 +2593,15 @@ async def start_userbot_session(session_string, owner_id):
             return
         full = parts[1].strip()
         step = max(1, len(full) // 8)
-        msg = await ubot.send_message(event.chat_id, "▌")
+        try:
+            msg = await ubot.send_message(event.chat_id, "▌")
+        except Exception:
+            return
         for idx in range(step, len(full) + 1, step):
             try:
                 await msg.edit(f"{full[:idx]}▌")
+            except FloodWaitError as f:
+                await asyncio.sleep(f.seconds + 0.5)
             except Exception:
                 pass
             await asyncio.sleep(0.25)
