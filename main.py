@@ -22,9 +22,17 @@ class H(BaseHTTPRequestHandler):
         pass
 
 
+class _ReusableHTTPServer(HTTPServer):
+    allow_reuse_address = True
+
+
 def run_web():
     port = int(os.environ.get("PORT", 10000))
-    HTTPServer(("0.0.0.0", port), H).serve_forever()
+    try:
+        server = _ReusableHTTPServer(("0.0.0.0", port), H)
+        server.serve_forever()
+    except OSError as e:
+        print(f"[HTTP Health Warning] port={port}: {e}", flush=True)
 
 
 threading.Thread(target=run_web, daemon=True).start()
@@ -1550,9 +1558,17 @@ class H(BaseHTTPRequestHandler):
         pass
 
 
+class _ReusableHTTPServer(HTTPServer):
+    allow_reuse_address = True
+
+
 def run_web():
     port = int(os.environ.get("PORT", 10000))
-    HTTPServer(("0.0.0.0", port), H).serve_forever()
+    try:
+        server = _ReusableHTTPServer(("0.0.0.0", port), H)
+        server.serve_forever()
+    except OSError as e:
+        print(f"[HTTP Health Warning] port={port}: {e}", flush=True)
 
 
 threading.Thread(target=run_web, daemon=True).start()
