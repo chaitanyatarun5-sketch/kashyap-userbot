@@ -959,9 +959,6 @@ RRAID_LINES = list(dict.fromkeys([
     "TERI MAA KE BHOSDE MEI DHOOP LAUNGA",
     "TERI BEHEN KI CHUT KO SHANT KAR DUNGA",
     "TERI MAA KO HAR DIN RULAUNGA",
-    "TERI BEHEN KI CHUT MEI HATH DAL DUNGA",
-    "TERI MAA KE BHOSDE MEI RAAT LAUNGA",
-    "TERI BEHEN KI CHUT KO POORA KAR DUNGA",
 ]))
 
 
@@ -1704,6 +1701,83 @@ async def start_userbot_session(session_string, owner_id):
         (0.4, "```\n---.[◉].---\n```"),
         (0.45, "```\n===.[◉].===\n```"),
     ]
+
+    ANIMATION_FRAMES_BANK = {
+        "hack": [
+            "```\n💻 [KASHYAP-HACK] Bypassing firewall...\n[██░░░░░░░░] 15%\n```",
+            "```\n🔓 Injecting payload into target node...\n[█████░░░░░] 52%\n```",
+            "```\n📡 Decrypting packets & dumping hash...\n[████████░░] 84%\n```",
+            "```\n✅ ACCESS GRANTED! Root shell opened.\n[██████████] 100%\n```",
+        ],
+        "matrix": [
+            "```\n1 0 1 1 0 0 1 0 1 1 0 1\n0 1 0 0 1 1 0 1 0 0 1 0\n1 1 0 1 0 1 1 0 1 1 0 1\n```",
+            "```\n0 1 K A S H Y A P 1 0 1\n1 0 M A T R I X 0 1 0\n0 1 1 0 1 0 0 1 1 0 1\n```",
+            "```\n╔══════════════════════╗\n║  SYSTEM IN THE MATRIX  ║\n║  WAKE UP... NEO...   ║\n╚══════════════════════╝\n```",
+        ],
+        "scan": [
+            "```\n📡 Scanning ports [1 - 1024]...\n[██░░░░░░░░] 20%\n```",
+            "```\n🔎 Checking open services & banners...\n[██████░░░░] 60%\n```",
+            "```\n🛡️ Scan complete: 3 open ports found.\n[██████████] 100%\n```",
+        ],
+        "loading": [
+            "```\n⏳ Initializing KASHYAP engine...\n[███░░░░░░░] 30%\n```",
+            "```\n⚙️ Loading modules & cache...\n[███████░░░] 70%\n```",
+            "```\n⚡ Ready to roll!\n[██████████] 100%\n```",
+        ],
+        "boom": [
+            "```\n    💣      •      💥\n       💣          •\n    •      💣   💥\n```",
+            "```\n        💥  🔥  💥\n      🔥  KABOOM!  🔥\n        💥  🔥  💥\n```",
+            "```\n   ☁️☁️☁️  SMOKE  ☁️☁️☁️\n      💥 TARGET WIPED 💥\n```",
+        ],
+        "fbi": [
+            "```\n🚨 FBI OPEN UP! 🚨\nPerimeter breached...\n```",
+            "```\n🚔 SWAT TEAM DEPLOYED\n██████████ 100%\n```",
+            "```\n🛑 HANDS UP! CASE CLOSED.\n```",
+        ],
+        "fuck": [
+            "```\n🖕 ───────────────\n```",
+            "```\n🔥 🖕 🔥 ───────────────\n```",
+            "```\n💥 🖕 💥 ───────────────\n```",
+        ],
+        "dino": [
+            "```\n        🦖\n  ───────────────\n```",
+            "```\n        🦖  🌵\n  ───────────────\n```",
+            "```\n   🦖\n        🌵\n  ─────── JUMP! ───────\n```",
+        ],
+        "helikopter": [
+            "```\n  ═══╪═══\n     │\n   ┌─┴─────┐\n───┤  HELI │\n   └───────┘\n```",
+            "```\n  ─═══╪═══─\n     │\n   ┌─┴─────┐\n───┤  HELI │\n   └───────┘\n```",
+            "```\n  ═══╪═══  🚁💨\n     │\n   ┌─┴─────┐\n───┤  FLY! │\n   └───────┘\n```",
+        ],
+        "pat": [
+            "```\n( •_•)\n(  •_•)>⌐■-■   *pat pat*\n```",
+            "```\n( •_•)>⌐■-■\n(⌐■_■)   *nice & gentle pat*\n```",
+        ],
+        "kiss": [
+            "```\n😘 ────────── 💋\n```",
+            "```\n💋💋💋 *MUAH!* 💋💋💋\n```",
+        ],
+        "tembak": [
+            "```\n🔫 ───────────────\n```",
+            "```\n🔫 ──► 💥 ─────────\n```",
+            "```\n🔫 ──────────► 💥 HIT!\n```",
+        ],
+        "brain": [
+            "```\n🧠 Loading 200 IQ...\n```",
+            "```\n🧠⚡ Overclocking neurons...\n```",
+            "```\n🧠✨ GENIUS MODE UNLOCKED!\n```",
+        ],
+        "santet": [
+            "```\n🕯️🔮 Dark ritual started...\n```",
+            "```\n🕯️💀 Chanting spells...\n```",
+            "```\n🔮⚡ SANTET SENT!\n```",
+        ],
+        "gabut": [
+            "```\n😐 Kuch kaam nahi hai...\n```",
+            "```\n😑 Full gabut mode ON...\n```",
+            "```\n🥱 Bas timepass chal raha hai.\n```",
+        ],
+    }
 
     def _rkey(chat_id):
         return (owner_id, chat_id)
@@ -2662,8 +2736,30 @@ async def start_userbot_session(session_string, owner_id):
             frames = [
                 "⚡ KASHYAP ANIMATION MENU ⚡",
                 "💀 .hack • .matrix • .scan • .loading",
-                "💣 .boom • .fbi • .glitch • .pulse",
+                "💣 .boom • .fbi • .dino • .helikopter",
+                "🧠 .brain • .tembak • .santet • .gabut • .glitch",
             ]
+            await _run_frames(event, frames, 0.4)
+            return
+
+        if cmd in ANIMATION_FRAMES_BANK:
+            bank = ANIMATION_FRAMES_BANK[cmd]
+            frames = [bank[i % len(bank)] for i in range(steps)]
+            await _run_frames(event, frames, 0.4)
+            return
+
+        if cmd in ("netghost", "rootkit", "cryptohack", "zeroday"):
+            frames = [
+                f"```\n👻 [{cmd.upper()}] Stealth cloak active...\n```",
+                f"```\n🧬 [{cmd.upper()}] Injecting deep kernel hook...\n```",
+                f"```\n⚡ [{cmd.upper()}] Exploit chain executed!\n```",
+            ]
+            await _run_frames(event, [frames[i % len(frames)] for i in range(steps)], 0.45)
+            return
+
+        if cmd == "countanim":
+            frames = [f"```\n🔢 COUNTDOWN: {steps - i}\n```" for i in range(steps)]
+            frames.append("```\n🚀 GO!\n```")
             await _run_frames(event, frames, 0.4)
             return
 
@@ -2671,7 +2767,12 @@ async def start_userbot_session(session_string, owner_id):
         for i in range(1, steps + 1):
             pct = min(100, int((i / steps) * 100))
             bar = "█" * max(1, pct // 10) + "░" * (10 - max(1, pct // 10))
-            frames.append(f"```\n[{cmd.upper()}] [{bar}] {pct}%\n```")
+            if cmd == "glitch":
+                frames.append(f"```\n⚡ G̷L̷I̷T̷C̷H̷ [{bar}] {pct}%\n```")
+            elif cmd == "pulse":
+                frames.append(f"```\n💓 PULSE [{bar}] {pct}%\n```")
+            else:
+                frames.append(f"```\n[{cmd.upper()}] [{bar}] {pct}%\n```")
         await _run_frames(event, frames, 0.35)
 
     @ubot.on(events.NewMessage(pattern=r'^\.type\b', outgoing=True))
